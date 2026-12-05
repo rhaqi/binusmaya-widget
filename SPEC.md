@@ -1,146 +1,146 @@
-# SPEC — BINUSMaya Desktop Widget (Windows 11)
+# SPEC: BINUSMaya Desktop Widget (Windows 11)
 
-Dokumen handoff untuk Claude Code. Baca semuanya dulu, lalu kerjakan sesuai **Urutan pengerjaan** di bagian akhir.
+The original handoff document written for Claude Code before any code existed. Read all of it, then work through **Build order** at the end. For what actually got built (and where it differs from this plan), see [DEVELOPMENT.md](DEVELOPMENT.md).
 
-## 1. Tujuan
+## 1. Goal
 
-Widget desktop kecil (460×340 px) bergaya **iOS liquid glass** yang selalu tampil di desktop Windows 11, berisi:
-- **Kelas** hari ini dan kelas berikutnya
-- **Tugas & forum** yang belum dikerjakan, diurutkan dari deadline terdekat
-- **Notifikasi Windows** menjelang deadline
+A small (460×340 px) desktop widget in an **iOS liquid glass** style that always sits on the Windows 11 desktop and shows:
+- today's **classes** and the next one
+- **tasks and forums** you haven't done yet, sorted by nearest deadline
+- **Windows notifications** as deadlines approach
 
-Sumber data: API internal BINUSMaya (`lms.binus.ac.id`), diambil dengan sesi login milik user sendiri lewat browser extension.
+Data source: BINUSMaya's internal API (`lms.binus.ac.id`), fetched with the user's own login session through a browser extension.
 
-## 2. Arsitektur
+## 2. Architecture
 
 ```
-Chrome/Edge (user login lms.binus.ac.id)
+Chrome/Edge (user logged in to lms.binus.ac.id)
   └─ Extension (Manifest V3)
-       1. Merekam header + body request jadwal asli yang dikirim web BINUSMaya
-       2. Tiap 30 menit: kirim ulang request jadwal (bulan ini + bulan depan)
-       3. Untuk tugas bersumber Forum yang belum selesai: ambil detail thread
-       4. Normalisasi → POST JSON ke http://127.0.0.1:47821/ingest
+       1. Records the headers + body of the real schedule request sent by the BINUSMaya site
+       2. Every 30 minutes: replays the schedule request (this month + next month)
+       3. For unfinished Forum-sourced tasks: fetches the thread detail
+       4. Normalizes → POSTs JSON to http://127.0.0.1:47821/ingest
                                    │
-App Tauri v2 (Windows)  ◀──────────┘
-  ├─ Server HTTP lokal (127.0.0.1 saja) menerima /ingest
-  ├─ Simpan cache ke file JSON di app data dir
-  ├─ UI widget (HTML/CSS/JS, vanilla — tanpa framework)
-  ├─ Tray icon, notifikasi, autostart
-  └─ Jendela transparan, tanpa border, efek Acrylic
+Tauri v2 app (Windows)  ◀──────────┘
+  ├─ Local HTTP server (127.0.0.1 only) receiving /ingest
+  ├─ Cache saved as a JSON file in the app data dir
+  ├─ Widget UI (vanilla HTML/CSS/JS, no framework)
+  ├─ Tray icon, notifications, autostart
+  └─ Transparent, borderless window with an Acrylic effect
 ```
 
-Struktur folder:
+Folder layout:
 ```
 binusmaya-widget/
 ├── SPEC.md
 ├── extension/
 │   ├── manifest.json
 │   ├── background.js
-│   └── popup.html / popup.js   (tombol Refresh + status terakhir)
-└── app/                        (proyek Tauri v2)
+│   └── popup.html / popup.js   (Refresh button + last status)
+└── app/                        (Tauri v2 project)
     ├── src/                    (index.html, style.css, main.js)
     └── src-tauri/
 ```
 
-## 3. API BINUSMaya (hasil investigasi DevTools)
+## 3. BINUSMaya API (from DevTools investigation)
 
-Semua dipanggil dari origin `https://lms.binus.ac.id`, CORS sudah mengizinkan.
+Everything gets called from the `https://lms.binus.ac.id` origin, and CORS already allows it.
 
-### 3.1 Jadwal + tugas (satu endpoint)
+### 3.1 Schedule + tasks (one endpoint)
 
 ```
 POST https://func-bm7-schedule-prod.azurewebsites.net/api/Schedule/Month-v1/{YYYY}-{M}-1
 ```
-- Contoh: `.../Month-v1/2026-12-1` (bulan **tanpa** nol di depan).
-- Header yang dipakai web: `Authorization: Bearer <JWT>`, `Academiccareer`, `Institution`, `Roid`, `Roleid`, `Rolename`, `Content-Type: application/json`, `Accept`.
-- Body: `{ "roleActivity": [ { ...data role mahasiswa... } ] }` (kemungkinan ada field lain; jangan dibangun ulang — **pakai ulang body asli yang direkam**).
+- Example: `.../Month-v1/2026-12-1` (month **without** a leading zero).
+- Headers the site sends: `Authorization: Bearer <JWT>`, `Academiccareer`, `Institution`, `Roid`, `Roleid`, `Rolename`, `Content-Type: application/json`, `Accept`.
+- Body: `{ "roleActivity": [ { ...student role data... } ] }`. There may be other fields, so don't rebuild it; **reuse the recorded original body**.
 
-Response: array per hari:
+Response: one entry per day:
 ```json
 [ { "dateStart": "2026-12-01T18:14:18", "Schedule": [ {item}, {item} ] }, ... ]
 ```
 
-Field penting di tiap `item`:
+Fields that matter in each `item`:
 
-| Field | Contoh | Arti |
+| Field | Example | Meaning |
 |---|---|---|
-| `scheduleId` | uuid | ID unik item (dipakai untuk dedup) |
-| `title` | "XXX1 - LEC" | kode kelas + komponen |
-| `content` | "Example Course A" | nama mata kuliah |
-| `dateStart` / `dateEnd` | "2026-12-01T09:20:00" | waktu lokal (WIB, tanpa offset) |
-| `scheduleType` | "Onsite", "Project", … | jenis |
-| `assessmentActivity` | null / "THEORY: FINAL PROJECT" | **terisi = tugas** |
-| `deliveryModeDesc` | "Face To Face" / online | mode kelas |
-| `location` | "Room - 101" / null | ruangan |
-| `isCancelled` | false | kelas batal |
-| `customParam` | object | detail tambahan (lihat bawah) |
+| `scheduleId` | uuid | unique item ID (used for dedup) |
+| `title` | "XXX1 - LEC" | class code + component |
+| `content` | "Example Course A" | course name |
+| `dateStart` / `dateEnd` | "2026-12-01T09:20:00" | local time (WIB, no offset) |
+| `scheduleType` | "Onsite", "Project", … | type |
+| `assessmentActivity` | null / "THEORY: FINAL PROJECT" | **filled in = it's a task** |
+| `deliveryModeDesc` | "Face To Face" / online | class mode |
+| `location` | "Room - 101" / null | room |
+| `isCancelled` | false | class cancelled |
+| `customParam` | object | extra detail (below) |
 
-`customParam` pada item tugas:
+`customParam` on a task item:
 
-| Field | Contoh | Arti |
+| Field | Example | Meaning |
 |---|---|---|
-| `assessmentId` | uuid | ID assessment |
-| `assessmentSource` | "Forum" | sumber tugas; "Forum" = thread forum |
-| `title` | "Example Forum Thread" | **judul tugas untuk ditampilkan** |
-| `dueDate` | "2026-12-01T23:30:00" | deadline (lokal) |
-| `dueDateUtc` | "2026-12-01T16:30:00Z" | deadline UTC — **pakai ini untuk hitung waktu** |
-| `classId` | uuid | ID kelas (= `forumId` di API forum) |
-| `threadId` | uuid | ID thread forum (jika sumber Forum) |
-| `courseCode` / `courseTitleEn` | "COMP0000000" / "Example Course A" | mata kuliah |
-| `sessionNumber` | "18" | nomor sesi |
-| `progress` | "0" | **jangan dipakai** (tetap 0 walau sudah dibalas) |
+| `assessmentId` | uuid | assessment ID |
+| `assessmentSource` | "Forum" | where the task lives; "Forum" = a forum thread |
+| `title` | "Example Forum Thread" | **task title to display** |
+| `dueDate` | "2026-12-01T23:30:00" | deadline (local) |
+| `dueDateUtc` | "2026-12-01T16:30:00Z" | deadline in UTC; **use this for time math** |
+| `classId` | uuid | class ID (= `forumId` in the forum API) |
+| `threadId` | uuid | forum thread ID (when the source is Forum) |
+| `courseCode` / `courseTitleEn` | "COMP0000000" / "Example Course A" | course |
+| `sessionNumber` | "18" | session number |
+| `progress` | "0" | **don't use** (stays 0 even after replying) |
 
-Item lain bisa berupa event kampus (mis. "Binus Festival"). Tampilkan event hanya jika setting `showEvents` aktif (default: nonaktif).
+Other items can be campus events (e.g. "Binus Festival"). Show events only when a `showEvents` setting is on (off by default).
 
-**Catatan penting:** tugas yang sama muncul berulang di setiap hari selama rentang `dateStart`–`dateEnd`. Wajib dedup berdasarkan `customParam.assessmentId` (fallback `scheduleId`).
+**Watch out:** the same task repeats on every day between its `dateStart` and `dateEnd`. Always dedup by `customParam.assessmentId` (falling back to `scheduleId`).
 
-### 3.2 Detail thread forum (status sudah membalas / belum)
+### 3.2 Forum thread detail (replied or not)
 
 ```
 GET https://apim-bm7-prod-web.azure-api.net/func-bm7-forum-prod/Forum/{classId}/Thread/{threadId}?originMultiClassId=null
 ```
-Header: sama seperti request jadwal (minimal `Authorization` + header role).
+Headers: same as the schedule request (at least `Authorization` plus the role headers).
 
-Field penting:
+Fields that matter:
 
-| Field | Arti |
+| Field | Meaning |
 |---|---|
-| `threadTitle` | judul thread |
+| `threadTitle` | thread title |
 | `dateEnd` | deadline |
-| `isAssessment` | true = forum dinilai |
+| `isAssessment` | true = graded forum |
 | `threadStatus` | "Open" |
-| `firstResponseDate` | **tahun `0001` = user BELUM membalas**; tanggal asli = sudah |
+| `firstResponseDate` | **year `0001` = the user HASN'T replied**; a real date means they have |
 
-Sudah diverifikasi: thread yang belum dibalas → `"0001-01-01T00:00:00"`, yang sudah → `"2026-12-01T15:29:02..."`.
+Verified: an unanswered thread returns `"0001-01-01T00:00:00"`, an answered one something like `"2026-12-01T15:29:02..."`.
 
-### 3.3 Endpoint lain yang ditemukan (opsional, bukan untuk v1)
+### 3.3 Other endpoints spotted (optional, not for v1)
 
-- `POST .../func-bm7-forum-prod/Forum/ActivityCount` → per `classId`: `postActivityCount` (kemungkinan jumlah post baru).
-- `GET .../func-bm7-course-prod/Course/Period/{period}/Component/FYP/Student` → daftar kelas (`classId`, `classCode`).
+- `POST .../func-bm7-forum-prod/Forum/ActivityCount` → per `classId`: `postActivityCount` (probably the number of new posts).
+- `GET .../func-bm7-course-prod/Course/Period/{period}/Component/FYP/Student` → class list (`classId`, `classCode`).
 
 ## 4. Extension (Manifest V3)
 
-**Izin minimal:**
+**Minimum permissions:**
 - `host_permissions`: `https://lms.binus.ac.id/*`, `https://func-bm7-schedule-prod.azurewebsites.net/*`, `https://apim-bm7-prod-web.azure-api.net/*`, `http://127.0.0.1:47821/*`
 - `permissions`: `webRequest`, `storage`, `alarms`
 
-**Alur:**
-1. `chrome.webRequest.onBeforeSendHeaders` (dengan `extraHeaders`, `requestHeaders`) pada URL `*/api/Schedule/Month-v1/*` → simpan header yang relevan (Authorization + header role).
-2. `chrome.webRequest.onBeforeRequest` (dengan `requestBody`) pada URL yang sama → simpan body asli (decode `raw` bytes → string JSON).
-3. Simpan di `chrome.storage.session` (**bukan** `local`) supaya token hilang saat browser ditutup.
-4. Setelah rekaman pertama didapat, dan lewat `chrome.alarms` tiap 30 menit:
-   - fetch bulan ini dan bulan depan (`Month-v1/{Y}-{M}-1`) dengan header + body rekaman
-   - parsing (bagian 5), lalu untuk tiap tugas Forum yang deadline-nya belum lewat → GET detail thread (maks. ~10 request per siklus, beri jeda kecil)
-   - POST hasil ke `http://127.0.0.1:47821/ingest`
-5. Kalau dapat **401/403** → tandai `needsLogin`, berhenti fetch sampai rekaman baru masuk (user buka BINUSMaya lagi). Kirim status ini ke app supaya widget bisa menampilkan "Buka BINUSMaya untuk memperbarui".
-6. Kalau app tidak menyala (POST ke localhost gagal) → simpan payload terakhir, coba lagi di siklus berikutnya.
-7. Popup: status (terakhir sukses jam berapa / perlu login) + tombol **Refresh sekarang**.
+**Flow:**
+1. `chrome.webRequest.onBeforeSendHeaders` (with `extraHeaders`, `requestHeaders`) on `*/api/Schedule/Month-v1/*` → store the relevant headers (Authorization plus the role headers).
+2. `chrome.webRequest.onBeforeRequest` (with `requestBody`) on the same URL → store the original body (decode the `raw` bytes into a JSON string).
+3. Keep both in `chrome.storage.session` (**not** `local`) so the token disappears when the browser closes.
+4. Once the first recording arrives, and then on a 30-minute `chrome.alarms` timer:
+   - fetch this month and next month (`Month-v1/{Y}-{M}-1`) with the recorded headers and body
+   - parse (section 5), then for each Forum task whose deadline hasn't passed → GET the thread detail (at most ~10 requests per cycle, with a short pause between them)
+   - POST the result to `http://127.0.0.1:47821/ingest`
+5. On **401/403** → mark `needsLogin` and stop fetching until a new recording comes in (the user opens BINUSMaya again). Send that status to the app so the widget can say "Open BINUSMaya to refresh".
+6. If the app isn't running (the localhost POST fails) → keep the last payload and retry on the next cycle.
+7. Popup: status (time of last success / login needed) plus a **Refresh now** button.
 
-Catatan: jika `onBeforeRequest` tidak bisa membaca body (mis. dikirim sebagai stream), fallback: content script di `lms.binus.ac.id` yang melakukan fetch dari konteks halaman. Pilih yang berhasil, dokumentasikan alasannya di komentar.
+If `onBeforeRequest` can't read the body (for instance when it's sent as a stream), fall back to a content script on `lms.binus.ac.id` that fetches from the page context. Use whichever works and explain the choice in a comment.
 
-## 5. Normalisasi data
+## 5. Data normalization
 
-Payload ke `/ingest`:
+Payload sent to `/ingest`:
 ```json
 {
   "fetchedAt": "2026-12-04T23:10:00+07:00",
@@ -156,52 +156,52 @@ Payload ke `/ingest`:
       "kind": "forum|project", "activity": "THEORY: FINAL PROJECT",
       "dueUtc": "ISO", "session": 18,
       "done": true | false | null,
-      "url": "link ke halaman BINUSMaya jika bisa dibentuk, else null" }
+      "url": "link to the BINUSMaya page if one can be built, else null" }
   ]
 }
 ```
 
-Aturan:
-- **Kelas** = item dengan `assessmentActivity == null` dan bukan event.
-- **Tugas** = item dengan `assessmentActivity != null`. Dedup per `assessmentId`.
-- `kind = "forum"` jika `customParam.assessmentSource == "Forum"`, selain itu `"project"`.
-- `done`: forum → dari `firstResponseDate` (tahun 0001 → `false`, selain itu `true`); non-forum → `null` (status upload belum diketahui).
-- Jangan sertakan token, header, atau body request dalam payload.
+Rules:
+- **Class** = an item with `assessmentActivity == null` that isn't an event.
+- **Task** = an item with `assessmentActivity != null`, deduped per `assessmentId`.
+- `kind = "forum"` when `customParam.assessmentSource == "Forum"`, otherwise `"project"`.
+- `done`: forums take it from `firstResponseDate` (year 0001 → `false`, anything else → `true`); non-forum tasks get `null` because upload status isn't known yet.
+- Never put the token, headers or request body in the payload.
 
-## 6. App Tauri v2
+## 6. Tauri v2 app
 
-- **Server lokal**: listen **hanya** di `127.0.0.1:47821`. Endpoint `POST /ingest`. Validasi bentuk JSON; tolak payload > 1 MB. Cek header `Origin` = `chrome-extension://<id>` atau kosong (opsional, cukup jika mudah).
-- **Cache**: simpan payload terakhir ke `app_data_dir/cache.json`; dimuat saat start supaya widget langsung terisi.
-- **Jendela**: 460×340, `decorations: false`, `transparent: true`, `skipTaskbar: true`, `resizable: false`, bisa di-drag (area header = `data-tauri-drag-region`). Ingat posisi terakhir.
-- **Efek kaca**: pakai `windowEffects` Tauri dengan `acrylic` (Windows 11). CSS `backdrop-filter` tidak bisa mem-blur desktop.
-- **Tray**: menu Tampilkan/Sembunyikan, Refresh (memicu UI baca ulang cache), Selalu di atas (toggle), Keluar.
-- **Autostart**: plugin `tauri-plugin-autostart`, aktif default.
-- **Notifikasi** (`tauri-plugin-notification`): untuk tugas `done != true`, kirim sekali saat sisa ≤ 24 jam dan sekali saat ≤ 3 jam. Simpan ID yang sudah dinotifikasi agar tidak dobel.
-- **Klik item** → buka `url` di browser default (`tauri-plugin-opener`), jika ada.
-- **Klik kanan tugas** → "Sembunyikan" (simpan daftar ID tersembunyi lokal). Berguna untuk tugas upload yang statusnya tidak terdeteksi.
+- **Local server:** listen on `127.0.0.1:47821` **only**, with a `POST /ingest` endpoint. Validate the JSON shape and reject payloads over 1 MB. Check that `Origin` is `chrome-extension://<id>` or empty (optional; do it if it's easy).
+- **Cache:** save the last payload to `app_data_dir/cache.json` and load it at startup so the widget fills in immediately.
+- **Window:** 460×340, `decorations: false`, `transparent: true`, `skipTaskbar: true`, `resizable: false`, draggable (header = `data-tauri-drag-region`), remembers its last position.
+- **Glass effect:** use Tauri's `windowEffects` with `acrylic` (Windows 11). CSS `backdrop-filter` can't blur the desktop.
+- **Tray:** Show/Hide, Refresh (UI re-reads the cache), Always on top (toggle), Quit.
+- **Autostart:** `tauri-plugin-autostart`, on by default.
+- **Notifications** (`tauri-plugin-notification`): for tasks with `done != true`, notify once at ≤ 24 hours left and once at ≤ 3 hours. Remember which IDs already got a notification so nothing repeats.
+- **Clicking an item** opens its `url` in the default browser (`tauri-plugin-opener`), when there is one.
+- **Right-clicking a task** → "Hide" (store hidden IDs locally). Handy for upload tasks whose status can't be detected.
 
-## 7. Desain UI (liquid glass)
+## 7. UI design (liquid glass)
 
-Ukuran 460×340, layout dua kolom. Acuan visual: mockup di bagian 9.
+460×340, two columns. The mockup in section 9 is the visual reference.
 
-- **Header** (lebar penuh): tanggal "Jumat, 4 Des" (20px), sub "2 kelas · 3 tugas aktif"; kanan atas ikon refresh + jam update terakhir.
-- **Kolom kiri**:
-  - Kapsul **Berikutnya / Sekarang**: jam besar (22px, tabular), nama matkul, mode + "40 mnt lagi". Jika kelas sedang berlangsung: label "Sekarang" dan denyut halus.
-  - **Hari ini**: daftar kelas hari ini; yang sudah lewat ditampilkan redup + ikon centang.
-- **Kolom kanan**: kapsul **Tugas dan forum** + jumlah; tiap baris: titik urgensi, ikon jenis (forum/file), judul (truncate), sisa waktu ("6j", "5h"). Forum yang sudah dibalas tampil redup + centang (atau disembunyikan bila list penuh).
-- **Warna urgensi**: merah < 24 jam, kuning < 3 hari, abu-abu lebih lama, hijau = sudah dibalas.
-- **Gaya**: radius kartu 28px, kapsul 18px; latar putih transparan ~14%, border 1px putih ~35%, inset highlight atas; teks putih dengan tingkatan opacity; font `Segoe UI Variable`; angka `font-variant-numeric: tabular-nums`; ikon garis tipis (mis. Tabler Icons, bundel lokal — jangan pakai CDN).
-- **State lain**: "Buka BINUSMaya untuk memperbarui" (needsLogin), "Belum ada data" (cache kosong), label "data terakhir: X jam lalu" jika > 2 jam.
-- Light/dark: v1 cukup gaya gelap-transparan seperti mockup.
+- **Header** (full width): the date, e.g. "Friday, 4 Dec" (20px), with a subtitle like "2 classes · 3 active tasks"; refresh icon and last-update time in the top-right corner.
+- **Left column:**
+  - **Next / Now** capsule: big time (22px, tabular figures), course name, mode plus "in 40 min". While a class is running the label reads "Now" and the capsule pulses gently.
+  - **Today:** today's classes; finished ones are dimmed and get a check mark.
+- **Right column:** a **Tasks & forums** capsule with a count. Each row has an urgency dot, a type icon (forum/file), a truncated title and the time left ("6h", "5d"). Forums you've replied to appear dimmed with a check (or drop off when the list is full).
+- **Urgency colours:** red under 24 hours, yellow under 3 days, grey for anything later, green for replied.
+- **Style:** card radius 28px, capsules 18px; white background at ~14% opacity, 1px white border at ~35%, a thin bright inset line along the top; white text at a few opacity levels; `Segoe UI Variable`; `font-variant-numeric: tabular-nums` for numbers; thin line icons (e.g. Tabler Icons, bundled locally, no CDN).
+- **Other states:** "Open BINUSMaya to refresh" (needsLogin), "No data yet" (empty cache), and a "last update: X h ago" label when the data is older than 2 hours.
+- Light/dark: for v1 the dark, translucent look from the mockup is enough.
 
-## 8. Keamanan & etika
+## 8. Security and ethics
 
-- Token **tidak pernah** ditulis ke disk, log, atau dikirim ke host selain API BINUSMaya. Tidak ada `console.log` header/token.
-- Server lokal hanya bind ke `127.0.0.1`.
-- Frekuensi request wajar: 30 menit, plus refresh manual. Hanya endpoint baca (GET/POST query); **jangan** memanggil endpoint yang mengubah data.
-- Hanya data akun user sendiri.
+- The token **never** gets written to disk or logs, and never goes to any host other than the BINUSMaya API. No `console.log` of headers or tokens.
+- The local server binds to `127.0.0.1` only.
+- Keep the request rate reasonable: every 30 minutes plus manual refreshes. Only read endpoints (GET, or POST used as a query); **never** call anything that changes data.
+- Only the user's own account data.
 
-## 9. Mockup acuan (HTML)
+## 9. Reference mockup (HTML)
 
 ```html
 <style>
@@ -216,47 +216,47 @@ Ukuran 460×340, layout dua kolom. Acuan visual: mockup di bagian 9.
 </style>
 <div class="g">
   <div style="grid-column:1/3;display:flex;justify-content:space-between">
-    <div><div style="font-size:20px;font-weight:500">Jumat, 4 Des</div>
-    <div style="font-size:12px;color:rgba(255,255,255,.7)">2 kelas · 3 tugas aktif</div></div>
+    <div><div style="font-size:20px;font-weight:500">Friday, 4 Dec</div>
+    <div style="font-size:12px;color:rgba(255,255,255,.7)">2 classes · 3 active tasks</div></div>
     <div style="font-size:11px;color:rgba(255,255,255,.65)">⟳ 23:10</div>
   </div>
   <div style="display:flex;flex-direction:column;gap:10px">
     <div class="cap" style="padding:12px 14px">
-      <p class="lb">Berikutnya</p>
+      <p class="lb">Next</p>
       <div style="font-size:22px;font-weight:500;font-variant-numeric:tabular-nums">13:20</div>
       <div style="font-size:13px">Course B</div>
-      <div style="font-size:11px;color:rgba(255,255,255,.7)">Online · 40 mnt lagi</div>
+      <div style="font-size:11px;color:rgba(255,255,255,.7)">Online · in 40 min</div>
     </div>
     <div style="padding:0 4px">
-      <p class="lb">Hari ini</p>
+      <p class="lb">Today</p>
       <div class="row" style="opacity:.55"><span class="t">07:20</span>Course C<span class="due">✓</span></div>
       <div class="row" style="opacity:.55"><span class="t">09:20</span>Course C<span class="due">✓</span></div>
     </div>
   </div>
   <div class="cap" style="padding:12px 14px">
-    <p class="lb" style="display:flex;justify-content:space-between">Tugas dan forum<span>3</span></p>
-    <div class="row"><span class="d" style="background:#ff6b6b"></span>Final Project<span class="due" style="color:#ffb4b4">6j</span></div>
-    <div class="row"><span class="d" style="background:#ffd166"></span>Forum S21 IA<span class="due">5h</span></div>
-    <div class="row"><span class="d" style="background:rgba(255,255,255,.5)"></span>Course B FP<span class="due">7h</span></div>
+    <p class="lb" style="display:flex;justify-content:space-between">Tasks &amp; forums<span>3</span></p>
+    <div class="row"><span class="d" style="background:#ff6b6b"></span>Final Project<span class="due" style="color:#ffb4b4">6h</span></div>
+    <div class="row"><span class="d" style="background:#ffd166"></span>Forum S21 IA<span class="due">5d</span></div>
+    <div class="row"><span class="d" style="background:rgba(255,255,255,.5)"></span>Course B FP<span class="due">7d</span></div>
     <div class="row" style="opacity:.55"><span class="d" style="background:#6be3a1"></span>Forum S18<span class="due">✓</span></div>
   </div>
 </div>
 ```
 
-## 10. Urutan pengerjaan
+## 10. Build order
 
-1. **Cek prasyarat** di laptop: Node.js, Rust (`rustup`), Visual Studio Build Tools (C++), WebView2 (bawaan Win11). Bantu user install yang belum ada.
-2. **Extension dulu, tanpa app**: rekam header/body, fetch jadwal, parsing → tampilkan hasil normalisasi di popup/console (tanpa token). User load via `chrome://extensions` → Developer mode → Load unpacked, lalu buka BINUSMaya. Verifikasi bersama user bahwa daftar kelas & tugas benar.
-3. **Detail forum**: tambah cek `firstResponseDate`; verifikasi dengan satu forum yang sudah dan belum dibalas.
-4. **App Tauri**: scaffold, server `/ingest`, cache, UI statis dari data cache.
-5. **Sambungkan** extension → app. Uji alur penuh.
-6. **Polish**: Acrylic, drag + simpan posisi, tray, notifikasi, autostart, klik kanan sembunyikan.
-7. **Build installer** (`npm run tauri build`) dan tulis `README.md` singkat cara pasang + pakai.
+1. **Check prerequisites** on the laptop: Node.js, Rust (`rustup`), Visual Studio Build Tools (C++), WebView2 (built into Windows 11). Help the user install whatever's missing.
+2. **Extension first, no app yet:** record headers/body, fetch the schedule, parse, and show the normalized result in the popup/console (without the token). The user loads it via `chrome://extensions` → Developer mode → Load unpacked, then opens BINUSMaya. Check together with the user that the classes and tasks are right.
+3. **Forum detail:** add the `firstResponseDate` check; verify with one forum that has a reply and one that doesn't.
+4. **Tauri app:** scaffold, `/ingest` server, cache, static UI from cached data.
+5. **Connect** the extension to the app and test the whole flow.
+6. **Polish:** Acrylic, dragging plus saved position, tray, notifications, autostart, right-click hide.
+7. **Build the installer** (`npm run tauri build`) and write a short `README.md` on installing and using it.
 
-Setiap selesai satu langkah, tunjukkan hasilnya ke user sebelum lanjut.
+After each step, show the user the result before moving on.
 
-## 11. Hal yang belum diketahui (catat, jangan ditebak)
+## 11. Unknowns (write them down, don't guess)
 
-- Status submit tugas **non-forum** (upload file) belum ada endpoint-nya → `done: null`, user bisa sembunyikan manual.
-- Format URL halaman tugas/forum BINUSMaya untuk tombol "buka" → cari dari navigasi web saat langkah 2; jika belum ketemu, `url: null`.
-- Masa berlaku token belum diukur → tangani lewat 401/403 (bagian 4.5).
+- Submission status for **non-forum** tasks (file uploads) has no known endpoint yet → `done: null`, and the user can hide those tasks manually.
+- The URL format of BINUSMaya task/forum pages for the "open" button → look for it while navigating the site in step 2; until it's found, `url: null`.
+- Token lifetime hasn't been measured → handle it through 401/403 (section 4, item 5).

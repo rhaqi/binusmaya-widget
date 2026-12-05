@@ -1,17 +1,17 @@
-# Hasil rilis (installer & zip) → unggah ke GitHub Releases, bukan ke repo
+# Release output (installers, zips) goes to GitHub Releases, not the repo
 dist/
 
-# Hasil build / dependensi (bisa dibuat ulang: npm install, cargo build)
+# Build output and dependencies (recreate with npm install / cargo build)
 node_modules/
 target/
 app/src-tauri/gen/schemas/
 
-# Rekaman, tangkapan layar & ekspor DevTools bisa berisi token login — jangan pernah di-commit
+# Screen recordings and DevTools exports can contain your login token; never commit them
 *.har
 *.mp4
 *.webm
 
-# Sistem / editor
+# OS / editor files
 .DS_Store
 Thumbs.db
 .idea/

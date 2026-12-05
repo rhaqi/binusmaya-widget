@@ -1,75 +1,60 @@
 # BINUSMaya Widget
 
-Widget desktop Windows 11 yang menampilkan jadwal kelas hari ini, kelas berikutnya, dan tugas/forum yang belum lewat deadline dari BINUSMaya.
+A small desktop widget for Windows 11 that sits in the top-right corner of your screen and shows today's classes, the next one coming up, and every task or forum thread from BINUSMaya that isn't past its deadline yet.
 
-> **Tidak resmi.** Bukan buatan atau didukung BINUS. Hanya membaca data akunmu sendiri; tidak mengubah apa pun di BINUSMaya.
+> **Unofficial.** BINUS doesn't make or endorse this project. It only reads your own account's data and never changes anything on BINUSMaya.
 
-Terdiri dari dua bagian:
-- **Extension** (Chrome / Edge) — mengambil data dari BINUSMaya memakai sesi login di browser-mu.
-- **App widget** (Windows) — menampilkan data itu di pojok kanan atas desktop.
+It comes in two parts. A Chrome/Edge **extension** pulls your schedule from BINUSMaya using the session you're already logged into, and a Windows **app** draws it on the desktop.
 
-## Pasang
+## Install
 
 ### 1. Extension
-1. Ekstrak `extension.zip` ke folder yang **tidak akan dipindah/dihapus** (mis. `Documents\binusmaya-extension`).
-2. Buka `chrome://extensions` (Edge: `edge://extensions`).
-3. Nyalakan **Developer mode**, klik **Load unpacked**, pilih folder tadi.
 
-### 2. App widget
-1. Tutup dulu widget lama bila ada (klik kanan ikon tray → **Quit**).
-2. Jalankan `BINUSMaya Widget_x.y.z_x64-setup.exe`.
-3. Bila muncul **"Windows protected your PC"**: klik **More info → Run anyway** (installer belum bertanda tangan digital).
-   - Bila **Smart App Control** menyala, installer akan diblokir tanpa pilihan lanjut. Mematikan SAC tidak bisa dibatalkan tanpa reset Windows — putuskan sendiri.
-4. Widget langsung muncul dan akan **otomatis jalan setiap Windows menyala**.
+1. Unzip `extension.zip` into a folder you won't move or delete later (for example `Documents\binusmaya-extension`).
+2. Open `chrome://extensions` (on Edge: `edge://extensions`).
+3. Turn on **Developer mode**, click **Load unpacked** and pick that folder.
 
-## Pakai
+### 2. Widget app
 
-1. Buka **https://lms.binus.ac.id** dan login seperti biasa (buka halaman jadwal sekali).
-2. Dalam beberapa detik widget terisi. Selama browser terbuka, data diperbarui otomatis tiap 30 menit.
-3. Bila widget menulis **"Open BINUSMaya to refresh"**, sesi login sudah habis — buka BINUSMaya lagi dan tekan F5.
+1. If an older version is running, quit it first (right-click the tray icon → **Quit**).
+2. Run `BINUSMaya-Widget_x.y.z_x64-setup.exe`.
+3. Windows will probably say **"Windows protected your PC"** because the installer isn't code-signed yet. Click **More info → Run anyway**.
+   - With **Smart App Control** turned on, Windows blocks the installer outright and gives you no way past it. Turning SAC off can't be undone without resetting Windows, so that call is yours.
+4. The widget shows up right away and starts with Windows from then on.
 
-- **Titik merah / kuning / hijau** di kiri atas widget → ganti ukuran Small / Medium / Large (di ukuran Small, arahkan mouse ke widget supaya titiknya muncul).
-- **Klik tugas** → membuka halamannya di BINUSMaya (bila tersedia).
-- **Clear data** (ukuran Large, kiri bawah) → klik dua kali untuk mengosongkan data widget bila tampil aneh/rusak; data terisi lagi setelah BINUSMaya dibuka.
-- **Klik kanan tugas → Hide** → sembunyikan tugas yang sudah kamu kerjakan.
-- **Ikon tray** (pojok kanan bawah taskbar, mungkin di dalam tanda `^`):
-  - *Show / Hide*, *Refresh*, *Unhide hidden tasks*
-  - *Always on top* — widget di atas semua jendela
-  - *Size* — Small / Medium / Large
-  - *Quit*
-- Notifikasi muncul 24 jam dan 3 jam sebelum deadline.
+## Using it
 
-Tips: bila ikon tray tidak kelihatan, buka **Settings → Personalization → Taskbar → Other system tray icons** lalu nyalakan widget ini.
+Open **https://lms.binus.ac.id**, log in as usual and visit the schedule page once; the widget fills in a few seconds later. While your browser stays open, the extension refreshes the data every 30 minutes. If the widget says **"Open BINUSMaya to refresh"**, your login session has expired, so open BINUSMaya again and press F5.
 
-## Keterbatasan
+- The **red / yellow / green dots** in the top-left corner switch between Small, Medium and Large. On Small they only appear when you hover over the widget.
+- Clicking a task opens its page on BINUSMaya, when a link is available.
+- Right-click a task and choose **Hide** once you've finished it.
+- **Clear data** (bottom-left, Large size only) wipes the widget's saved data in case it ever looks broken. Click it twice to confirm; everything comes back the next time BINUSMaya loads.
+- You'll get a Windows notification 24 hours and again 3 hours before a deadline.
 
-- Status sudah/belum dikumpulkan dicek otomatis untuk forum dan tugas, maks. 10 tugas dengan deadline terdekat per refresh. Bila status tidak terbaca, tugas tetap tampil — sembunyikan manual bila perlu.
-- **Win+D** ikut menyembunyikan widget; muncul lagi setelah klik desktop / buka app lain.
-- Data hanya diperbarui saat browser terbuka dan sesi BINUSMaya masih berlaku.
+The tray icon menu has *Show / Hide*, *Refresh*, *Unhide hidden tasks*, *Always on top*, the three sizes and *Quit*. Can't find the icon? Go to **Settings → Personalization → Taskbar → Other system tray icons** and switch it on.
 
-## Privasi
+## Limitations
 
-- Token login **tidak pernah** disimpan ke disk, log, atau dikirim ke mana pun selain API BINUSMaya.
-- Extension hanya mengirim hasil (jadwal & tugas) ke widget di komputer yang sama (`127.0.0.1`), tidak ke internet.
-- Hanya memanggil endpoint baca; tidak ada yang mengubah data.
+The extension checks the submission status of forums and regular assignments alike, but only for the 10 tasks with the nearest deadlines on each refresh. When it can't read a status, the task stays on the list and you can hide it yourself.
 
-## Update
+**Win+D** hides the widget along with everything else; it comes back once you click the desktop or switch apps. Data also only updates while your browser is open and your BINUSMaya session is still valid.
 
-- **Widget:** Quit dari tray, jalankan installer versi baru (tidak perlu uninstall; data & pengaturan tetap).
-- **Extension:** ganti isi foldernya, klik ↻ di `chrome://extensions`, lalu buka BINUSMaya dan tekan F5.
+## Privacy
 
-## Hapus
+Your login token never gets written to disk or to a log, and it's never sent anywhere except the BINUSMaya API. The extension passes the finished schedule to the widget over `127.0.0.1` on your own machine, so nothing goes out to the internet, and it only calls read-only endpoints.
 
-- Widget: **Settings → Apps → Installed apps → BINUSMaya Widget → Uninstall**.
-- Extension: **Remove** di `chrome://extensions`.
+## Updating
 
-## Lisensi
+Quit the widget from the tray and run the new installer; there's no need to uninstall, and your settings stay. For the extension, replace the folder's contents, hit ↻ on its card in `chrome://extensions`, then open BINUSMaya and press F5.
 
-MIT — lihat [LICENSE](LICENSE). Catatan teknis untuk pengembang: [DEVELOPMENT.md](DEVELOPMENT.md).
+## Uninstalling
 
-## Build sendiri (developer)
+Remove the widget from **Settings → Apps → Installed apps → BINUSMaya Widget → Uninstall**, and the extension with **Remove** in `chrome://extensions`.
 
-Butuh Node.js, Rust, dan Visual Studio Build Tools (C++).
+## Building from source
+
+You'll need Node.js, Rust and the Visual Studio Build Tools (C++ workload).
 
 ```powershell
 cd app
@@ -77,4 +62,8 @@ npm install
 npm run tauri build
 ```
 
-Installer ada di `app/src-tauri/target/release/bundle/nsis/`.
+The installer ends up in `app/src-tauri/target/release/bundle/nsis/`. Technical notes for contributors live in [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
