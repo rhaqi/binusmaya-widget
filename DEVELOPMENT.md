@@ -196,7 +196,7 @@ Versioning: small fixes bump the last number (0.4.**2**), new features bump the 
 
 ## 10. Where the project stands (December 2026)
 
-- **Public on GitHub** as `rhaqi/binusmaya-widget` (MIT). Releases 0.4.1 and 0.4.2 are published as **Early Access** prereleases with the installer and `extension.zip` attached.
+- **Public on GitHub** as `rhaqi/binusmaya-widget` (MIT). Releases 0.4.1, 0.4.2 and 0.8.0 are published as **Early Access** prereleases with the installer and `extension.zip` attached.
 - **Everything in SPEC.md is built**, plus the extras listed in the version history at the top: assignment status, S/M/L buttons with animation, the fixed window with click-through, wallpaper glass with bright-wallpaper handling, and "Clear data".
 - **0.5.0–0.8.0** were developed in one stretch with a debug build per step (no separate releases): no-deadline forums, summaries, calendar, then the redesign. The maintainer tested each step on their own laptop at 125% scale.
 - **Not checked yet:** a bright wallpaper with the new elements, Windows scale 150%, "Animation effects" off, and GPU memory before vs after the wider Large card.
