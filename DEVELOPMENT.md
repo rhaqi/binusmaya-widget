@@ -2,7 +2,7 @@
 
 Technical notes for anyone (people or AI assistants) changing this project. [SPEC.md](SPEC.md) holds the original design; this file records how things actually ended up after building and testing, including every place where reality didn't match the spec.
 
-Current version: **0.4.1** (December 2026). History: 0.1.0 first release · 0.3.0 submission status for non-forum tasks · 0.4.0 macOS-style size buttons and resize animation · 0.4.1 "Clear data" button.
+Current version: **0.4.2** (December 2026). History: 0.1.0 first release · 0.3.0 submission status for non-forum tasks · 0.4.0 macOS-style size buttons and resize animation · 0.4.1 "Clear data" button · 0.4.2 English extension popup, code comments and docs.
 
 ---
 
