@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="styles.css">
+  <title>BINUSMaya Widget</title>
+  <script type="module" src="/main.js" defer></script>
+</head>
+<body class="size-m">
+  <main class="g">
+    <div class="glass" aria-hidden="true"><div id="wall"></div></div>
+
+    <div class="content">
+    <header>
+      <div class="title">
+        <div class="lights" role="group" aria-label="Widget size">
+          <button class="tl tl-s" data-size="s" aria-label="Small" title="Small"><span>S</span></button>
+          <button class="tl tl-m" data-size="m" aria-label="Medium" title="Medium"><span>M</span></button>
+          <button class="tl tl-l" data-size="l" aria-label="Large" title="Large"><span>L</span></button>
+        </div>
+        <div>
+          <div id="date" class="date"></div>
+          <div id="sub" class="sub"></div>
+        </div>
+      </div>
+      <div class="meta">
+        <button id="refresh" class="icon-btn" title="Reload data"></button><span id="updated"></span>
+        <div id="note" class="note"></div>
+      </div>
+    </header>
+
+    <section class="col">
+      <div id="next" class="cap next">
+        <p id="nextLabel" class="lb">Next</p>
+        <div id="nextTime" class="big"></div>
+        <div id="nextCourse" class="course"></div>
+        <div id="nextSub" class="small"></div>
+      </div>
+      <div class="today">
+        <p class="lb">Today</p>
+        <div id="todayList"></div>
+      </div>
+      <button id="clear" class="clear" title="Delete saved schedule &amp; tasks (they come back on the next refresh from BINUSMaya)">Clear data</button>
+    </section>
+
+    <section class="cap tasks">
+      <p class="lb between">Tasks &amp; forums<span id="taskCount"></span></p>
+      <div id="taskList"></div>
+    </section>
+    </div>
+  </main>
+  <button id="ctx" class="ctx" hidden>Hide</button>
+</body>
+</html>

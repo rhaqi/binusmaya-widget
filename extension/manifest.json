@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "BINUSMaya Widget Bridge",
+  "version": "0.4.1",
+  "description": "Ambil jadwal & tugas BINUSMaya milikmu untuk widget desktop.",
+  "permissions": ["webRequest", "storage", "alarms"],
+  "host_permissions": [
+    "https://lms.binus.ac.id/*",
+    "https://func-bm7-schedule-prod.azurewebsites.net/*",
+    "https://apim-bm7-prod-web.azure-api.net/*",
+    "https://apim-bm7-assessment-prod.azure-api.net/*",
+    "http://127.0.0.1:47821/*"
+  ],
+  "background": { "service_worker": "background.js" },  "action": { "default_popup": "popup.html", "default_title": "BINUSMaya Widget" }
+}

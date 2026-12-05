@@ -1,0 +1,142 @@
+html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+
+:root { --spring: cubic-bezier(.3, 1.3, .5, 1); } /* pegas, overshoot ±3% */
+
+/* Kartu kaca: ditambatkan ke pojok kanan atas jendela; lebar/tinggi/radius diatur main.js dan dianimasikan. */
+.g {
+  position: absolute; top: 0; right: 0; width: 100vw; height: 100vh;
+  border-radius: 28px; overflow: hidden;
+  /* Cadangan bila wallpaper tidak terbaca (mis. latar warna polos): kaca gelap tanpa blur. */
+  background: rgba(18,22,34,.72);
+  color: #fff; font-family: "Segoe UI Variable", "Segoe UI", sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,.25);
+  transition: width .45s var(--spring), height .45s var(--spring), border-radius .45s var(--spring);
+}
+.g.press { transition-duration: .1s; transition-timing-function: ease-out; } /* squish 2% saat klik */
+.g.has-wall { background: transparent; }
+
+/* Isi widget: berukuran tetap = ukuran tujuan (tidak ikut "melar" selama animasi), ditambat kanan atas. */
+.content {
+  position: absolute; top: 0; right: 0; z-index: 1; width: 100%; height: 100%; box-sizing: border-box;
+  padding: 18px 20px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 14px 16px;
+  transform-origin: top right; transition: opacity .25s ease, transform .35s var(--spring);
+}
+.content > header, .content > section { min-width: 0; }
+.g.fading .content { opacity: 0; transform: scale(.96); transition-duration: .15s; }
+@media (prefers-reduced-motion: reduce) { .g, .content { transition: none !important; } }
+
+/* Tombol ukuran ala macOS: merah S, kuning M, hijau L. Aktif = warna penuh, lainnya redup. */
+.title { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+.lights { display: flex; gap: 7px; margin-top: 8px; flex: none; transition: opacity .2s; }
+.tl {
+  width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; position: relative;
+  box-shadow: inset 0 0 0 .5px rgba(0,0,0,.25); opacity: .35; transition: opacity .15s;
+}
+.tl-s { background: #ff5f57; } .tl-m { background: #febc2e; } .tl-l { background: #28c840; }
+.tl[aria-pressed="true"] { opacity: 1; }
+.lights:hover .tl { opacity: .75; }
+.lights:hover .tl[aria-pressed="true"] { opacity: 1; }
+.tl span {
+  position: absolute; inset: 0; display: grid; place-items: center; font: 700 8px/1 "Segoe UI", sans-serif;
+  color: rgba(0,0,0,.6); text-shadow: none; opacity: 0; transition: opacity .15s;
+}
+.lights:hover .tl span { opacity: 1; }
+.tl:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* Ukuran S sempit: titik lebih kecil, melayang di pojok, muncul hanya saat widget di-hover/fokus. */
+.size-s .lights { position: absolute; top: 11px; left: 16px; margin: 0; gap: 5px; opacity: 0; }
+.size-s .tl { width: 10px; height: 10px; }
+.size-s .tl span { font-size: 7px; }
+.size-s .g:hover .lights, .size-s .lights:focus-within { opacity: 1; }
+/* Wallpaper terang: bayangan teks lebih tegas (kaca juga digelapkan lewat --dim dari main.js). */
+.g.bright { text-shadow: 0 0 1px rgba(0,0,0,.5), 0 1px 3px rgba(0,0,0,.45), 0 0 10px rgba(0,0,0,.25); }
+.g.bright .cap { background-color: rgba(8,12,24,.08); }
+/* Teks abu-abu kecil dibuat lebih putih & tebal supaya tak tenggelam di latar terang. */
+.g.bright .sub, .g.bright .meta, .g.bright .lb, .g.bright .small, .g.bright .t, .g.bright .due { color: rgba(255,255,255,.92); font-weight: 600; }
+
+/* Kaca buram: potongan wallpaper (diposisikan main.js) di-blur, lalu dilapisi kilau + pinggiran terang. */
+.glass { position: absolute; inset: 0; z-index: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+/* Gambar sudah di-blur di canvas (main.js buildWall) → tanpa CSS filter; layer sendiri supaya tak di-repaint saat kartu beranimasi. */
+#wall { position: absolute; z-index: 0; background: 0 0 / 100% 100% no-repeat; will-change: transform; }
+/* Liquid glass: bentuk wallpaper tetap terlihat, hanya disaput putih tipis + cahaya di tepi dalam. */
+.glass::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit;
+  background:
+    linear-gradient(150deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.06) 50%, rgba(255,255,255,.12) 100%),
+    rgba(8,12,24,var(--dim, 0));
+  transition: background-color .6s;
+  box-shadow:
+    inset 0 0 18px rgba(255,255,255,.22),
+    inset 0 0 2px rgba(255,255,255,.35);
+}
+/* Pinggiran kaca: garis 1.5px bergradasi (terang kiri-atas → pudar → agak terang kanan-bawah). */
+.glass::before {
+  content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; padding: 1.5px;
+  background: linear-gradient(140deg, rgba(255,255,255,.95), rgba(255,255,255,.25) 30%, rgba(255,255,255,.06) 55%, rgba(255,255,255,.18) 80%, rgba(255,255,255,.6));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+
+/* Ukuran S: tanggal + kelas berikutnya saja. M/L memakai layout dua kolom (L hanya lebih banyak baris). */
+.size-s .content { grid-template-columns: 1fr; padding: 28px 16px 16px; gap: 12px; } /* atas lebih lega untuk titik ukuran */
+.size-s header { grid-column: 1; }
+.size-s .today, .size-s .tasks { display: none; }
+.size-s .note { display: none; }
+/* Tombol "Clear data": hanya di ukuran L, kiri bawah (dasar kolom kiri). */
+.clear {
+  display: none; margin-top: auto; align-self: flex-start; padding: 5px 12px; border-radius: 10px; cursor: pointer;
+  font: 11px "Segoe UI Variable", "Segoe UI", sans-serif; color: rgba(255,255,255,.8);
+  background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.22); text-shadow: inherit;
+}
+.size-l .clear { display: block; }
+.clear:hover { background: rgba(255,255,255,.18); color: #fff; }
+.clear.confirm { background: rgba(255,95,87,.35); border-color: rgba(255,95,87,.7); color: #fff; }
+.clear:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.size-s .meta.warn { color: #ffd166; }
+.size-s .date { font-size: 18px; white-space: nowrap; }
+.size-s .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title > div:last-child { min-width: 0; }
+
+header { grid-column: 1 / 3; display: flex; justify-content: space-between; align-items: flex-start; }
+.date { font-size: 20px; font-weight: 500; }
+.sub { font-size: 12px; color: rgba(255,255,255,.7); }
+.meta { font-size: 11px; color: rgba(255,255,255,.65); text-align: right; font-variant-numeric: tabular-nums; }
+.note { color: #ffd166; margin-top: 2px; max-width: 200px; }
+.icon-btn { background: none; border: 0; padding: 0 4px 0 0; color: inherit; cursor: pointer; vertical-align: middle; }
+.icon-btn:hover { color: #fff; }
+
+.cap {
+  position: relative; border-radius: 18px; padding: 12px 14px; min-height: 0; overflow: hidden;
+  background: linear-gradient(150deg, rgba(255,255,255,.18), rgba(255,255,255,.05) 60%, rgba(255,255,255,.10));
+  border: 1px solid rgba(255,255,255,.32); border-bottom-color: rgba(255,255,255,.14); border-right-color: rgba(255,255,255,.18);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 14px rgba(255,255,255,.07), 0 6px 18px rgba(0,0,0,.10);
+}
+.lb { font-size: 11px; letter-spacing: .04em; color: rgba(255,255,255,.65); margin: 0 0 8px; }
+.between { display: flex; justify-content: space-between; }
+
+.col { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+.big { font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.course { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.small { font-size: 11px; color: rgba(255,255,255,.7); }
+.today { padding: 0 4px; min-height: 0; overflow: hidden; }
+
+.next.now { animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 0 0 3px rgba(255,255,255,.12); } }
+
+.row { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.12); min-width: 0; }
+.row:last-child { border: none; }
+.row.dim { opacity: .55; }
+.row.link { cursor: pointer; }
+.row.link:hover .name { text-decoration: underline; }
+.t { font-variant-numeric: tabular-nums; color: rgba(255,255,255,.7); width: 38px; font-size: 12px; flex: none; }
+.name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.due { margin-left: auto; font-size: 11px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.75); flex: none; }
+.empty { font-size: 12px; color: rgba(255,255,255,.6); }
+svg { width: 14px; height: 14px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+
+.ctx {
+  position: fixed; z-index: 10; padding: 6px 14px; border-radius: 10px; cursor: pointer;
+  background: rgba(30,34,48,.95); color: #fff; border: 1px solid rgba(255,255,255,.3);
+  font: 12px "Segoe UI Variable", "Segoe UI", sans-serif;
+}
+.ctx:hover { background: rgba(60,66,86,.95); }
+.ctx[hidden] { display: none; }

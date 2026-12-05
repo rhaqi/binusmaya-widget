@@ -1,0 +1,18 @@
+# Hasil rilis (installer & zip) → unggah ke GitHub Releases, bukan ke repo
+dist/
+
+# Hasil build / dependensi (bisa dibuat ulang: npm install, cargo build)
+node_modules/
+target/
+app/src-tauri/gen/schemas/
+
+# Rekaman, tangkapan layar & ekspor DevTools bisa berisi token login — jangan pernah di-commit
+*.har
+*.mp4
+*.webm
+
+# Sistem / editor
+.DS_Store
+Thumbs.db
+.idea/
+*.log

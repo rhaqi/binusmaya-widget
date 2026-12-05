@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<style>
+  body { width: 560px; font: 12px "Segoe UI", sans-serif; margin: 10px; }
+  #status { font-weight: 600; margin-bottom: 6px; }
+  h3 { margin: 12px 0 4px; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 2px 4px; border-bottom: 1px solid #eee; vertical-align: top; }
+  .muted { color: #888; }
+  pre { white-space: pre-wrap; font-size: 10px; max-height: 200px; overflow: auto; background: #f6f6f6; }
+</style>
+</head>
+<body>
+  <div id="status">Memuat…</div>
+  <div id="appSync" class="muted"></div>
+  <button id="refresh">Refresh sekarang</button>
+  <h3>Kelas (<span id="nc">0</span>)</h3>
+  <table id="classes"></table>
+  <h3>Tugas (<span id="nt">0</span>)</h3>
+  <div id="forumError" style="color:#c00"></div>
+  <table id="tasks"></table>  <h3>Jenis item (scheduleType) yang ditemukan</h3>
+  <table id="types"></table>
+  <details><summary>Payload JSON (tanpa token)</summary><pre id="json"></pre></details>
+  <script src="popup.js"></script>
+</body>
+</html>
