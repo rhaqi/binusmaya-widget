@@ -9,15 +9,15 @@
 </head>
 <body class="size-m">
   <main class="g">
-    <div class="glass" aria-hidden="true"><div id="wall"></div></div>
+    <div class="glass" aria-hidden="true"><div id="wall"></div><div id="wallOld"></div></div>
 
     <div class="content">
     <header>
       <div class="title">
         <div class="lights" role="group" aria-label="Widget size">
-          <button class="tl tl-s" data-size="s" aria-label="Small" title="Small"><span>S</span></button>
-          <button class="tl tl-m" data-size="m" aria-label="Medium" title="Medium"><span>M</span></button>
-          <button class="tl tl-l" data-size="l" aria-label="Large" title="Large"><span>L</span></button>
+          <button class="tl tl-s" data-size="s" aria-label="Small"><span>S</span></button>
+          <button class="tl tl-m" data-size="m" aria-label="Medium"><span>M</span></button>
+          <button class="tl tl-l" data-size="l" aria-label="Large"><span>L</span></button>
         </div>
         <div>
           <div id="date" class="date"></div>
@@ -25,6 +25,8 @@
         </div>
       </div>
       <div class="meta">
+        <span id="trashNote" class="trash-note">Click again to clear</span>
+        <button id="trash" class="icon-btn trash" title="Clear data" aria-label="Clear data"></button>
         <button id="refresh" class="icon-btn" title="Reload data"></button><span id="updated"></span>
         <div id="note" class="note"></div>
       </div>
@@ -41,14 +43,68 @@
         <p class="lb">Today</p>
         <div id="todayList"></div>
       </div>
-      <button id="clear" class="clear" title="Delete saved schedule &amp; tasks (they come back on the next refresh from BINUSMaya)">Clear data</button>
+      <div id="cal" class="cap cal">
+        <div class="cal-hd">
+          <button id="calPrev" class="icon-btn cal-nav" aria-label="Previous month">‹</button>
+          <span id="calTitle"></span>
+          <button id="calNext" class="icon-btn cal-nav" aria-label="Next month">›</button>
+        </div>
+        <div id="calGrid" class="cal-grid"></div>
+      </div>
+      <div id="chartBox" class="cap chart">
+        <div class="chart-hd"><span>Class hours / week</span><b id="chartNow"></b></div>
+        <svg id="chart" viewBox="0 0 210 44" preserveAspectRatio="none" aria-hidden="true"></svg>
+      </div>
     </section>
 
     <section class="cap tasks">
       <p class="lb between">Tasks &amp; forums<span id="taskCount"></span></p>
       <div id="taskList"></div>
     </section>
+    <!-- Small size: three swipeable pages (greeting + next class, tasks by type, month). -->
+    <div id="spages" class="spages">
+      <div id="strack" class="strack">
+        <div class="sp sp1">
+          <div id="sDate" class="s-date"></div>
+          <div id="sName" class="s-name"></div>
+          <div id="sNextLabel" class="s-label"></div>
+          <div id="sNextCourse" class="s-course"></div>
+        </div>
+        <div class="sp sp2">
+          <div class="cap s-bars">
+            <div class="s-legend">
+              <span><i style="background:#6FE3D6"></i>forum</span>
+              <span><i style="background:#B9A6FF"></i>forum deadline</span>
+              <span><i style="background:#FFB38A"></i>assignment</span>
+            </div>
+            <div class="bar"><b id="barN"></b><span id="barNf" style="background:#6FE3D6"></span></div>
+            <div class="bar"><b id="barF"></b><span id="barFf" style="background:#B9A6FF"></span></div>
+            <div class="bar"><b id="barP"></b><span id="barPf" style="background:#FFB38A"></span></div>
+          </div>
+          <p class="s-label s-closest">Closest deadline</p>
+          <div id="sClosest"></div>
+        </div>
+        <div class="sp sp3">
+          <div id="sCalTitle" class="s-caltitle"></div>
+          <div id="sCal" class="cal-grid"></div>
+        </div>
+      </div>
+      <div class="snav">
+        <button id="sPrev" class="icon-btn" aria-label="Previous page">‹</button>
+        <span id="sDots" class="sdots"></span>
+        <button id="sNext" class="icon-btn" aria-label="Next page">›</button>
+      </div>
     </div>
+    <form id="nickbox" class="nickbox" hidden>
+      <label for="nickInput">Hi! What should we call you?</label>
+      <div class="nickrow">
+        <input id="nickInput" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Your nickname">
+        <button type="submit" class="nickok" aria-label="Save">✓</button>
+      </div>
+      <button type="button" id="nickSkip" class="nickskip">Skip</button>
+    </form>
+    </div>
+    <div id="calPop" class="calpop" role="tooltip"></div>
   </main>
   <button id="ctx" class="ctx" hidden>Hide</button>
 </body>

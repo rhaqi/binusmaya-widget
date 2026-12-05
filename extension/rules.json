@@ -1,0 +1,15 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [{ "header": "origin", "operation": "set", "value": "https://lms.binus.ac.id" }]
+    },
+    "condition": {
+      "regexFilter": "^https://apim-bm7-prod-web[.]azure-api[.]net/func-bm7-forum-prod/Thread/Class/[^/]+/Session/[^/]+/Paging/[0-9]+$",
+      "requestMethods": ["post"],
+      "resourceTypes": ["xmlhttprequest"]
+    }
+  }
+]

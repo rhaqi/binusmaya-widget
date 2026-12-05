@@ -1,6 +1,9 @@
 html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
 
-:root { --spring: cubic-bezier(.3, 1.3, .5, 1); } /* spring, ±3% overshoot */
+:root {
+  --spring: cubic-bezier(.3, 1.3, .5, 1); /* spring, ±3% overshoot */
+  --ios: cubic-bezier(.32, .72, 0, 1);    /* iOS-style ease-out: fast start, long soft settle, no bounce */
+}
 
 /* Glass card: pinned to the window's top-right corner; main.js sets and animates its width/height/radius. */
 .g {
@@ -9,7 +12,8 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
   /* Fallback when the wallpaper can't be read (e.g. a solid colour background): dark glass, no blur. */
   background: rgba(18,22,34,.72);
   color: #fff; font-family: "Segoe UI Variable", "Segoe UI", sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,.25);
-  transition: width .45s var(--spring), height .45s var(--spring), border-radius .45s var(--spring);
+  transform-origin: top right; /* widget scale (main.js applyScale) grows/shrinks it from its pinned corner */
+  transition: width .45s var(--spring), height .45s var(--spring), border-radius .45s var(--spring), transform .55s var(--spring);
 }
 .g.press { transition-duration: .1s; transition-timing-function: ease-out; } /* 2% squish on click */
 .g.has-wall { background: transparent; }
@@ -21,12 +25,26 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
   transform-origin: top right; transition: opacity .25s ease, transform .35s var(--spring);
 }
 .content > header, .content > section { min-width: 0; }
+/* The content has a fixed size, so the card resizing around it never has to re-lay it out. */
+.content { contain: layout paint; }
+/* During S/M/L switches the content is faded and scaled as one GPU layer, drawn once, instead of re-drawing
+   every line of text on every frame (that's what stuttered with a long Large task list). Only while animating:
+   a permanent layer would cost memory and soften text. */
+.g.anim .content { will-change: transform, opacity; }
+/* The card's own width/height animation repaints the whole glass every frame. Its two costliest layers, the
+   masked gradient rim and the 18 px inner glow, are swapped for a plain 1 px edge while it moves, and fade
+   back afterwards. */
+.glass::before { transition: opacity .25s; }
+.g.anim .glass::before { opacity: 0; }
+.g.anim .glass::after { box-shadow: inset 0 0 0 1px rgba(255,255,255,.32); }
 .g.fading .content { opacity: 0; transform: scale(.96); transition-duration: .15s; }
-@media (prefers-reduced-motion: reduce) { .g, .content { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .g, .content, .it, .dt, .dt > div > *, .cd, .calpop, #wall { transition: none !important; }
+}
 
 /* macOS-style size buttons: red S, yellow M, green L. Active = full colour, the rest dimmed. */
 .title { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
-.lights { display: flex; gap: 7px; margin-top: 8px; flex: none; transition: opacity .2s; }
+.lights { display: flex; gap: 7px; margin-top: 10px; flex: none; transition: opacity .2s; }
 .tl {
   width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; position: relative;
   box-shadow: inset 0 0 0 .5px rgba(0,0,0,.25); opacity: .35; transition: opacity .15s;
@@ -39,10 +57,13 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
   position: absolute; inset: 0; display: grid; place-items: center; font: 700 8px/1 "Segoe UI", sans-serif;
   color: rgba(0,0,0,.6); text-shadow: none; opacity: 0; transition: opacity .15s;
 }
-.lights:hover .tl span { opacity: 1; }
 .tl:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* S is narrow: smaller dots floating in the corner, shown only while the widget is hovered/focused. */
 .size-s .lights { position: absolute; top: 11px; left: 16px; margin: 0; gap: 5px; opacity: 0; }
+.size-s .lights { z-index: 5; } /* above the carousel */
+/* In S the header is the dots' positioning box. Otherwise the pop animation's transform on the header would
+   briefly become their containing block and they'd jump. Header at the content's top-left = same spot as before. */
+.size-s .content > header { position: absolute; top: 0; left: 0; right: 0; }
 .size-s .tl { width: 10px; height: 10px; }
 .size-s .tl span { font-size: 7px; }
 .size-s .g:hover .lights, .size-s .lights:focus-within { opacity: 1; }
@@ -55,7 +76,9 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 /* Frosted glass: a blurred slice of the wallpaper (positioned by main.js) under a sheen and a bright rim. */
 .glass { position: absolute; inset: 0; z-index: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
 /* Already blurred on a canvas (main.js buildWall) → no CSS filter; its own layer so it isn't repainted while the card animates. */
-#wall { position: absolute; z-index: 0; background: 0 0 / 100% 100% no-repeat; will-change: transform; }
+/* #wallOld: the previous wallpaper, fading out over the new one (main.js buildWall). */
+#wallOld { position: absolute; z-index: 0; background: 0 0 / 100% 100% no-repeat; pointer-events: none; opacity: 0; }
+#wall { position: absolute; z-index: 0; background: 0 0 / 100% 100% no-repeat; will-change: transform; transition: transform .55s var(--spring); }
 /* Liquid glass: wallpaper shapes stay visible under a thin white wash and a glow along the inner edge. */
 .glass::after {
   content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit;
@@ -80,23 +103,13 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 .size-s header { grid-column: 1; }
 .size-s .today, .size-s .tasks { display: none; }
 .size-s .note { display: none; }
-/* "Clear data" button: L size only, bottom-left (foot of the left column). */
-.clear {
-  display: none; margin-top: auto; align-self: flex-start; padding: 5px 12px; border-radius: 10px; cursor: pointer;
-  font: 11px "Segoe UI Variable", "Segoe UI", sans-serif; color: rgba(255,255,255,.8);
-  background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.22); text-shadow: inherit;
-}
-.size-l .clear { display: block; }
-.clear:hover { background: rgba(255,255,255,.18); color: #fff; }
-.clear.confirm { background: rgba(255,95,87,.35); border-color: rgba(255,95,87,.7); color: #fff; }
-.clear:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .size-s .meta.warn { color: #ffd166; }
 .size-s .date { font-size: 18px; white-space: nowrap; }
 .size-s .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title > div:last-child { min-width: 0; }
 
 header { grid-column: 1 / 3; display: flex; justify-content: space-between; align-items: flex-start; }
-.date { font-size: 20px; font-weight: 500; }
+.date { font-size: 26px; font-weight: 500; line-height: 1.1; }
 .sub { font-size: 12px; color: rgba(255,255,255,.7); }
 .meta { font-size: 11px; color: rgba(255,255,255,.65); text-align: right; font-variant-numeric: tabular-nums; }
 .note { color: #ffd166; margin-top: 2px; max-width: 200px; }
@@ -131,6 +144,62 @@ header { grid-column: 1 / 3; display: flex; justify-content: space-between; alig
 .d { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .due { margin-left: auto; font-size: 11px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.75); flex: none; }
 .empty { font-size: 12px; color: rgba(255,255,255,.6); }
+/* Divider between deadline tasks and no-deadline forums; ✗ = forum not replied yet. */
+.sep { height: 1px; margin: 4px 0; background: rgba(255,255,255,.28); }
+.todo { color: #ffd98a; display: inline-flex; }
+
+/* Task item: header row + details that open in place below the title after a hover (accordion). */
+.it { border-bottom: 1px solid rgba(255,255,255,.12); margin: 0 -6px; padding: 0 6px; border-radius: 8px; transition: background .35s var(--ios); }
+.it:hover { background: rgba(255,255,255,.05); } /* instant feedback while the 600 ms open delay runs */
+.it:last-child, .it:has(+ .sep) { border-bottom: none; }
+.it .row { border: none; }
+.it.dim { opacity: .55; }
+.it.open { background: rgba(255,255,255,.1); }
+/* Opening: height glides out, the text fades in a beat later and settles down from slightly above.
+   Closing is quicker, like iOS. */
+.dt { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .36s var(--ios), opacity .16s ease; }
+.dt > div { overflow: hidden; min-height: 0; }
+.dt > div > * { transform: translateY(-5px) scale(.985); transform-origin: top left; transition: transform .36s var(--ios); }
+.it.open .dt { grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .55s var(--ios), opacity .4s ease .06s; }
+.it.open .dt > div > * { transform: none; transition: transform .55s var(--ios); }
+/* Medium growing for an open detail: card, content and capsule follow the accordion's curve and timing
+   (.55s opening, .36s closing) instead of the resize spring. */
+.g.flow { transition: width .55s var(--ios), height .55s var(--ios), border-radius .55s var(--ios); }
+.g.flow .content { transition: height .55s var(--ios), opacity .25s ease, transform .35s var(--spring); }
+.g.flow.shrink, .g.flow.shrink .content { transition-duration: .36s; }
+.sum { font-size: 11px; line-height: 1.45; color: rgba(255,255,255,.85); padding-left: 16px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+/* Month calendar: L only, left column under Today. Dots: white = class, red/yellow/grey = deadline urgency,
+   green = every deadline that day done. */
+.cal { display: none; padding: 8px 10px 9px; flex: none; }
+.size-l .cal { display: block; }
+.cal-hd { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+.cal-nav { font-size: 16px; line-height: 1; padding: 0 6px; color: rgba(255,255,255,.8); }
+.cal-nav:disabled { opacity: .25; cursor: default; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 1px; text-align: center; }
+.wd { font-size: 9.5px; color: rgba(255,255,255,.55); padding-bottom: 2px; }
+.cd { transition: background .2s var(--ios); height: 24px; box-sizing: border-box; padding-top: 3px; border-radius: 8px; font-size: 11px; font-variant-numeric: tabular-nums;
+  display: flex; flex-direction: column; align-items: center; }
+.cd.out { opacity: .22; }
+.cd.today { background: rgba(255,255,255,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 1px rgba(255,255,255,.22); font-weight: 600; }
+.cd.has { cursor: pointer; }
+.cd.has:hover, .cd.sel { background: rgba(255,255,255,.12); }
+.dots { display: flex; gap: 2px; margin-top: 2px; }
+.dots i { width: 4px; height: 4px; border-radius: 50%; }
+.calpop {
+  position: absolute; z-index: 3; box-sizing: border-box; width: 210px; padding: 8px 10px; border-radius: 14px;
+  background: rgba(22,26,38,.62); backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid rgba(255,255,255,.28); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 8px 24px rgba(0,0,0,.35);
+  font-size: 11.5px; pointer-events: none; opacity: 0; visibility: hidden; transform: translateY(-4px) scale(.95);
+  transition: opacity .16s ease, transform .3s var(--ios), visibility .16s;
+}
+.calpop.show { opacity: 1; visibility: visible; transform: none; transition: opacity .22s ease, transform .45s var(--ios), visibility .22s; }
+.calpop b { display: block; font-size: 12px; margin-bottom: 4px; }
+.calpop div { display: flex; gap: 6px; padding: 1px 0; }
+.calpop span:first-child { width: 36px; flex: none; color: rgba(255,255,255,.65); font-variant-numeric: tabular-nums; }
+.calpop span:last-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calpop .k { color: rgba(255,255,255,.55); font-size: 10px; margin-top: 4px; }
+.mt { font-size: 10.5px; color: rgba(255,255,255,.62); padding: 3px 0 7px 16px; }
 svg { width: 14px; height: 14px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
 
 .ctx {
@@ -140,3 +209,136 @@ svg { width: 14px; height: 14px; flex: none; stroke: currentColor; fill: none; s
 }
 .ctx:hover { background: rgba(60,66,86,.95); }
 .ctx[hidden] { display: none; }
+
+/* ---- Small size: carousel of three pages ---- */
+.spages { display: none; }
+.size-s .spages { display: block; position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+.size-s .content > header .title > div:last-child, .size-s .meta, .size-s .col { display: none; }
+.strack { display: flex; width: 300%; height: 100%; transition: transform .5s var(--spring); }
+.strack.dragging { transition: none; }
+.sp { position: relative; width: calc(100% / 3); height: 100%; box-sizing: border-box; padding: 26px 16px 34px;
+  display: flex; flex-direction: column; min-width: 0; transition: opacity .35s var(--ios); }
+.sp:not(.on) { opacity: .25; }
+.snav { position: absolute; left: 10px; right: 10px; bottom: 8px; display: flex; align-items: center; justify-content: space-between; }
+.snav .icon-btn { font-size: 16px; line-height: 1; padding: 2px 6px; color: rgba(255,255,255,.75); }
+.snav .icon-btn:disabled { opacity: .2; cursor: default; }
+.sdots { display: flex; gap: 5px; }
+.sdots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.35); transition: background .3s, transform .3s var(--ios); }
+.sdots i.on { background: #fff; transform: scale(1.2); }
+
+/* Page 1: greeting */
+/* Page 1 content sits as one centred group (date, name, next class) instead of being spread to the edges. */
+.sp1 { justify-content: center; }
+.s-date { text-align: center; font-size: 11px; color: rgba(255,255,255,.65); }
+.s-date.warn { color: #ffd166; }
+/* Taller line box + bottom padding so descenders (g, j, y) aren't clipped by overflow: hidden. */
+.s-name { text-align: center; font-size: 38px; font-weight: 500; line-height: 1.3; padding-bottom: .08em; margin: 2px 0 10px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-label { text-align: center; font-size: 10px; color: rgba(255,255,255,.65); margin: 0; }
+.s-course { text-align: center; font-size: 13px; line-height: 1.3; margin-top: 1px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* Page 2: bars per task type + closest deadlines */
+.s-bars { display: flex; align-items: flex-end; gap: 9px; height: 84px; box-sizing: border-box; padding: 8px 10px; border-radius: 16px; flex: none; }
+.s-legend { flex: 1; align-self: flex-start; display: flex; flex-direction: column; gap: 3px; font-size: 9.5px; color: rgba(255,255,255,.7); }
+.s-legend span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.s-legend i { width: 6px; height: 6px; border-radius: 50%; }
+.bar { width: 16px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
+.bar b { font-size: 9.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bar span { width: 100%; border-radius: 6px; min-height: 3px; transition: height .6s var(--ios); }
+.bar.zero span { opacity: .3; }
+.s-closest { text-align: left; margin: 9px 0 2px; }
+#sClosest .row { font-size: 12px; padding: 4px 0; }
+#sClosest .d { width: 7px; height: 7px; }
+
+/* Page 3: month */
+.sp3 { padding-top: 22px; }
+.s-caltitle { text-align: center; font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+.sp3 .cd { height: 22px; font-size: 10.5px; padding-top: 2px; }
+
+/* Nickname box (first run, or tray → Settings → Nickname…) */
+.nickbox {
+  position: absolute; z-index: 4; left: 16px; right: 16px; top: 70px; margin: 0; padding: 10px 12px; border-radius: 16px;
+  background: rgba(22,26,38,.62); backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid rgba(255,255,255,.28); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 8px 24px rgba(0,0,0,.35);
+  font-size: 12px; animation: nickIn .45s var(--ios) both;
+}
+.size-s .nickbox { left: 12px; right: 12px; top: 50%; transform: translateY(-50%); animation: none; }
+.nickbox[hidden] { display: none; }
+@keyframes nickIn { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+.nickbox label { display: block; margin-bottom: 6px; font-weight: 600; }
+.nickrow { display: flex; gap: 6px; }
+.nickbox input {
+  flex: 1; min-width: 0; padding: 6px 9px; border-radius: 10px; border: 1px solid rgba(255,255,255,.3);
+  background: rgba(255,255,255,.12); color: #fff; font: 13px "Segoe UI Variable", "Segoe UI", sans-serif; outline: none;
+}
+.nickbox input:focus { border-color: rgba(255,255,255,.7); background: rgba(255,255,255,.18); }
+.nickbox input::placeholder { color: rgba(255,255,255,.45); }
+.nickok { width: 32px; border-radius: 10px; border: 1px solid rgba(255,255,255,.3); background: rgba(123,227,160,.3); color: #fff; cursor: pointer; }
+.nickok:hover { background: rgba(123,227,160,.5); }
+.nickskip { margin-top: 6px; padding: 0; border: 0; background: none; color: rgba(255,255,255,.6); font-size: 11px; cursor: pointer; text-decoration: underline; }
+.nickskip:hover { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .strack, .sp, .sdots i, .bar span { transition: none !important; } .nickbox { animation: none !important; } }
+
+/* ---- Large: wide two-column card (680×600) ---- */
+.size-l .content { grid-template-columns: 240px 1fr; }
+.size-l .today { display: none; }
+.trash, .trash-note { display: none; }
+.size-l .trash { display: inline-flex; }
+.trash.confirm { color: #ff6b6b; }
+.trash-note { font-size: 10.5px; color: #ff8a84; margin-right: 4px; }
+.size-l .trash-note.show { display: inline; }
+.chart { display: none; padding: 8px 12px 6px; flex: none; }
+.size-l .chart { display: block; }
+.size-l .chart.nofit { display: none; }
+.chart-hd { display: flex; justify-content: space-between; font-size: 11px; color: rgba(255,255,255,.65); }
+.chart-hd b { color: #fff; font-weight: 600; }
+#chart { display: block; width: 100%; height: 44px; margin-top: 4px; overflow: visible; }
+/* Task rows with their details always visible (no hover needed in Large). */
+.lit { padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.1); min-width: 0; }
+.lit:last-child { border-bottom: none; }
+.lit.dim { opacity: .55; }
+.lit .row { padding: 0; border: none; }
+.lit .due { font-size: 11px; }
+.lit .stat { color: rgba(255,255,255,.65); }
+.lsub { font-size: 10.5px; line-height: 1.4; color: rgba(255,255,255,.62); margin: 3px 0 0 16px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* Large: the task list scrolls inside its capsule (thin glass scrollbar). */
+.size-l .tasks { display: flex; flex-direction: column; }
+.size-l #taskList { flex: 1; min-height: 0; overflow-y: auto; margin-right: -8px; padding-right: 8px; overscroll-behavior: contain; }
+#taskList::-webkit-scrollbar { width: 4px; }
+#taskList::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 4px; }
+#taskList::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.45); }
+.g.bright .lsub, .g.bright .chart-hd, .g.bright .lit .stat { color: rgba(255,255,255,.92); }
+
+/* ---- Size switch: each box pops (grows in from small / shrinks away), one after another starting from the left:
+   left column top to bottom, then the right column, then the task rows top to bottom (changeSize adds
+   .popin / .popout). The order lives in --d: the animation shorthand below would reset a plain animation-delay
+   (its :is() selector is more specific), which made everything pop at once. ---- */
+@keyframes popIn { from { opacity: 0; transform: scale(.7); } }
+@keyframes popOut { to { opacity: 0; transform: scale(.7); } }
+.g.popin .content { transition: none; }
+.g.popin :is(.content > header, .next, .today, .cal, .chart, .tasks, .it, .lit, .sp.on > *, .snav) {
+  animation: popIn .45s var(--spring) var(--d, 0s) both; /* slight overshoot = the "pop" */
+}
+.g.popin .next { --d: .12s; }
+.g.popin :is(.today, .cal) { --d: .24s; }
+.g.popin .chart { --d: .36s; }
+.g.popin .tasks { --d: .42s; }
+.g.popin :is(.it, .lit) { --d: calc(.52s + min(var(--i, 0), 10) * .08s); }
+.g.popin .sp.on > :nth-child(2) { --d: .12s; }
+.g.popin .sp.on > :nth-child(3) { --d: .24s; }
+.g.popin .sp.on > :nth-child(n+4) { --d: .32s; }
+.g.popin .snav { --d: .4s; }
+.g.popout :is(.content > header, .next, .today, .cal, .chart, .tasks, .sp.on > *, .snav) {
+  animation: popOut .18s cubic-bezier(.4, 0, 1, 1) var(--d, 0s) both;
+}
+.g.popout :is(.next, .sp.on > :nth-child(2)) { --d: .05s; }
+.g.popout :is(.today, .cal, .sp.on > :nth-child(n+3)) { --d: .1s; }
+.g.popout :is(.chart, .snav) { --d: .15s; }
+.g.popout .tasks { --d: .18s; }
+@media (prefers-reduced-motion: reduce) { .g.popin *, .g.popout * { animation: none !important; } }
+
+/* Large: a task row scrolled into view for the first time pops in (main.js rowObserver adds .pop). */
+.lit.pop { animation: popIn .45s var(--spring) var(--pd, 0s) both; }
+@media (prefers-reduced-motion: reduce) { .lit.pop { animation: none; } }

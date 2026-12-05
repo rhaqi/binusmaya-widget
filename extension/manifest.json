@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "BINUSMaya Widget Bridge",
-  "version": "0.4.2",
+  "version": "0.8.0",
   "description": "Pulls your own BINUSMaya schedule and tasks into the desktop widget.",
-  "permissions": ["webRequest", "storage", "alarms"],
+  "permissions": ["webRequest", "storage", "alarms", "declarativeNetRequestWithHostAccess"],
   "host_permissions": [
     "https://lms.binus.ac.id/*",
     "https://func-bm7-schedule-prod.azurewebsites.net/*",
@@ -11,5 +11,7 @@
     "https://apim-bm7-assessment-prod.azure-api.net/*",
     "http://127.0.0.1:47821/*"
   ],
-  "background": { "service_worker": "background.js" },  "action": { "default_popup": "popup.html", "default_title": "BINUSMaya Widget" }
+  "declarative_net_request": { "rule_resources": [{ "id": "forum_origin", "enabled": true, "path": "rules.json" }] },
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "BINUSMaya Widget" }
 }

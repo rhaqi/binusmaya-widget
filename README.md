@@ -27,16 +27,22 @@ It comes in two parts. A Chrome/Edge **extension** pulls your schedule from BINU
 Open **https://lms.binus.ac.id**, log in as usual and visit the schedule page once; the widget fills in a few seconds later. While your browser stays open, the extension refreshes the data every 30 minutes. If the widget says **"Open BINUSMaya to refresh"**, your login session has expired, so open BINUSMaya again and press F5.
 
 - The **red / yellow / green dots** in the top-left corner switch between Small, Medium and Large. On Small they only appear when you hover over the widget.
+  - **Small** is three pages you can swipe (touchpad, mouse drag or ‹ ›): a greeting with your next class, your open tasks by type, and this month.
+  - **Medium** shows today and your tasks. Rest the cursor on a task and its details open underneath.
+  - **Large** is two columns: next class, a month calendar and your weekly class hours on the left, every task with its details on the right (scrollable).
+- Dot colours tell the task type: aqua for forums without a deadline, lavender for forums with one, peach for assignments. The time left turns yellow, then red, as the deadline gets close.
+- Forums your lecturer opened without a deadline show up under the other tasks with ✗ until you reply.
 - Clicking a task opens its page on BINUSMaya, when a link is available.
 - Right-click a task and choose **Hide** once you've finished it.
-- **Clear data** (bottom-left, Large size only) wipes the widget's saved data in case it ever looks broken. Click it twice to confirm; everything comes back the next time BINUSMaya loads.
-- You'll get a Windows notification 24 hours and again 3 hours before a deadline.
+- The **trash icon** (top-right, Large size) wipes the widget's saved data in case it ever looks broken. Click it twice to confirm; everything comes back the next time BINUSMaya loads.
+- You'll get a Windows notification 24 hours and again 3 hours before a deadline, and once when a new no-deadline forum appears.
+- The glass follows your wallpaper, and switches within a few seconds when you change it.
 
-The tray icon menu has *Show / Hide*, *Refresh*, *Unhide hidden tasks*, *Always on top*, the three sizes and *Quit*. Can't find the icon? Go to **Settings → Personalization → Taskbar → Other system tray icons** and switch it on.
+The tray icon menu has *Show / Hide*, *Refresh*, *Unhide hidden tasks*, *Always on top*, the three sizes, *Settings* (your nickname, and the widget's scale: Auto, 100% or 125%) and *Quit*. Can't find the icon? Go to **Settings → Personalization → Taskbar → Other system tray icons** and switch it on.
 
 ## Limitations
 
-The extension checks the submission status of forums and regular assignments alike, but only for the 10 tasks with the nearest deadlines on each refresh. When it can't read a status, the task stays on the list and you can hide it yourself.
+The extension checks the submission status of forums and regular assignments alike, but only for the 10 tasks with the nearest deadlines on each refresh (finished ones are remembered and not checked again). Forums without a deadline are looked up in the class sessions of the last 14 days. When it can't read a status, the task stays on the list and you can hide it yourself.
 
 **Win+D** hides the widget along with everything else; it comes back once you click the desktop or switch apps. Data also only updates while your browser is open and your BINUSMaya session is still valid.
 

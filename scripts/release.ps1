@@ -44,7 +44,8 @@ $ver = @($vers)[0]
 
 $dist = Join-Path $root "dist\$ver"
 New-Item -ItemType Directory -Force $dist | Out-Null
-Compress-Archive -Path (Join-Path $root 'extension\*') -DestinationPath (Join-Path $dist 'extension.zip') -Force
+# _metadata is Chrome's own cache from loading the unpacked folder; it doesn't belong in the zip.
+Compress-Archive -Path (Get-ChildItem (Join-Path $root 'extension') -Exclude '_metadata').FullName -DestinationPath (Join-Path $dist 'extension.zip') -Force
 Copy-Item (Join-Path $root 'README.md') $dist -Force
 Write-Host "Extension zipped"
 

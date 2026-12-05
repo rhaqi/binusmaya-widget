@@ -19,6 +19,14 @@ function link(url) {
   return a;
 }
 
+// Text with a hover tooltip (the task summary), so the table stays narrow.
+function withTip(text, tip) {
+  const s = document.createElement('span');
+  s.textContent = text;
+  s.title = tip;
+  return s;
+}
+
 async function render() {
   const { status, message, payload, debug, lastOkAt, appSync } = await chrome.storage.local.get(null);
   $('appSync').textContent = !appSync ? 'Widget: nothing sent yet'
@@ -35,10 +43,12 @@ async function render() {
   $('nt').textContent = t.length;
   rows($('classes'), c.map(k => [fmt(k.start), k.code, k.course, k.mode, k.location, k.cancelled ? 'CANCELLED' : '']));
   const checks = debug?.checks ?? {};
-  rows($('tasks'), t.map(k => [fmt(k.dueUtc), k.kind, k.title, k.course, k.done == null ? '?' : k.done ? 'done' : 'not yet',
+  rows($('tasks'), t.map(k => [k.dueUtc ? fmt(k.dueUtc) : 'no deadline', k.kind, withTip(k.title, k.summary ?? 'no summary yet'), k.course, k.done == null ? '?' : k.done ? 'done' : 'not yet',
     checks[k.id] ?? 'not checked', link(k.url)]));
-  $('forumError').textContent = [debug?.detailError, debug?.assessKeys && `Task response fields: ${debug.assessKeys.join(', ')}`]
+  $('forumError').textContent = [debug?.detailError, debug?.listError, debug?.assessKeys && `Task response fields: ${debug.assessKeys.join(', ')}`,
+    debug?.attachKeys && `Attachment fields: ${debug.attachKeys.join(', ')}`]
     .filter(Boolean).join(' · ');
+  $('lists').textContent = debug?.listCalls != null ? `Forum thread lists fetched this refresh: ${debug.listCalls} (max 12)` : '';
   rows($('types'), Object.entries(debug?.types ?? {}).map(([type, samples]) => [type, samples.join(' | ')]));
   $('json').textContent = payload ? JSON.stringify(payload, null, 2) : '';
 }

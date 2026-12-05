@@ -16,3 +16,6 @@ app/src-tauri/gen/schemas/
 Thumbs.db
 .idea/
 *.log
+
+# Chrome writes compiled rule data here when the unpacked extension loads
+extension/_metadata/
