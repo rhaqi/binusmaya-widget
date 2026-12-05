@@ -32,7 +32,7 @@ Why route it through an extension? The BINUSMaya login token only exists inside 
 |---|---|
 | `extension/manifest.json` | Permissions: `webRequest`, `storage`, `alarms`, plus the BINUSMaya hosts and 127.0.0.1 |
 | `extension/background.js` | Records the request, fetches the schedule, checks forum/assignment status, normalizes, pushes to the app |
-| `extension/popup.html/.js` | Diagnostic popup (still in Indonesian): status, Refresh button, class/task tables, raw JSON |
+| `extension/popup.html/.js` | Diagnostic popup: status, Refresh button, class/task tables, raw JSON |
 | `app/src-tauri/src/lib.rs` | Local server, cache, fixed window size and position, click-through, S/M/L setting, wallpaper, tray |
 | `app/src-tauri/tauri.conf.json` | Window (frameless, transparent, behind other apps, no taskbar entry), version, NSIS bundle |
 | `app/src-tauri/capabilities/default.json` | JS → Tauri permissions (core, opener, notification) |
@@ -68,7 +68,7 @@ Headers kept (everything else gets dropped): `authorization, academiccareer, ins
    - A failed request leaves `done` as `null`, never as "not submitted".
    - Tasks confirmed as submitted get remembered in `chrome.storage.local.doneAssessments` (**assessment IDs only**, no token, trimmed to IDs still on the schedule), so they aren't checked again.
 
-Per refresh, the extension makes 2 schedule calls plus at most **10 detail calls** shared between forums and assignments: nearest deadline first, future deadlines only, 300 ms apart (`MAX_DETAIL` in `checkDetails`). The popup shows where each status came from (`dicek: …`, `diingat (sudah)`, `gagal HTTP …`, `tidak dicek`), and when a response can't be parsed it lists the **field names only** to help with debugging. Refreshes run on a 30-minute alarm (the maintainer's choice) and whenever BINUSMaya loads, provided the last success was more than 5 minutes ago.
+Per refresh, the extension makes 2 schedule calls plus at most **10 detail calls** shared between forums and assignments: nearest deadline first, future deadlines only, 300 ms apart (`MAX_DETAIL` in `checkDetails`). The popup shows where each status came from (`checked: …`, `remembered (done)`, `failed HTTP …`, `not checked`), and when a response can't be parsed it lists the **field names only** to help with debugging. Refreshes run on a 30-minute alarm (the maintainer's choice) and whenever BINUSMaya loads, provided the last success was more than 5 minutes ago.
 
 ---
 
@@ -156,10 +156,10 @@ Versioning: small fixes bump the last number (0.4.**2**), new features bump the 
 |---|---|---|
 | Rust/installer build fails with *"An Application Control policy has blocked this file"* | Smart App Control is on | Turn SAC off (permanently) in Windows Security |
 | PowerShell doesn't know `cargo` | PATH lacks `%USERPROFILE%\.cargo\bin` | Open a new terminal, or add it to the session's PATH |
-| Popup says "Respon kosong (HTTP 204)" | Next month has no schedule yet | Handled now (see item 1 in section 3) |
+| Popup error about an empty response (HTTP 204) | Next month has no schedule yet | Handled now (see item 1 in section 3) |
 | Task times 7 hours off | `dueDateUtc` missing its `Z` | `utc()` helper |
 | Data stops updating after reloading the extension | The session-storage token got cleared | Open BINUSMaya and press F5 |
-| Popup shows "app widget tidak menyala" | App not running, or another process holds the port | Start the app and make sure only one copy runs |
+| Popup shows "widget app is not running" | App not running, or another process holds the port | Start the app and make sure only one copy runs |
 | Tray icon missing | Hidden in the `^` overflow | Settings → Personalization → Taskbar → Other system tray icons |
 | Grey square / classic title bar | Experiments with acrylic and `SetWindowRgn` | Dropped in favour of wallpaper-based glass |
 | Resize animation stutters | CSS `filter: blur()` recalculated every frame | Blur once on a canvas (`buildWall`) |
@@ -176,7 +176,6 @@ Versioning: small fixes bump the last number (0.4.**2**), new features bump the 
 - Forums you've already replied to aren't remembered the way assignments are, so they're rechecked every refresh and eat into the 10-request budget.
 - The "open" link for non-forum tasks is still `null`; the page URL format isn't known yet (find it in DevTools, don't guess).
 - A toggle to show `Event` items (see the `shortcut:` comment in `normalize`).
-- The extension popup is still in Indonesian while the widget is in English.
 - Auto-update via the Tauri updater plugin needs hosted releases and a signing key; worth it once more people use the widget.
 - Code-signing the installer would get rid of the SmartScreen warning.
 - The executable is still called `app.exe` (template default); the maintainer chose to keep it.

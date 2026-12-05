@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <style>
@@ -13,16 +13,17 @@
 </style>
 </head>
 <body>
-  <div id="status">Memuat…</div>
+  <div id="status">Loading…</div>
   <div id="appSync" class="muted"></div>
-  <button id="refresh">Refresh sekarang</button>
-  <h3>Kelas (<span id="nc">0</span>)</h3>
+  <button id="refresh">Refresh now</button>
+  <h3>Classes (<span id="nc">0</span>)</h3>
   <table id="classes"></table>
-  <h3>Tugas (<span id="nt">0</span>)</h3>
+  <h3>Tasks (<span id="nt">0</span>)</h3>
   <div id="forumError" style="color:#c00"></div>
-  <table id="tasks"></table>  <h3>Jenis item (scheduleType) yang ditemukan</h3>
+  <table id="tasks"></table>
+  <h3>Item types found (scheduleType)</h3>
   <table id="types"></table>
-  <details><summary>Payload JSON (tanpa token)</summary><pre id="json"></pre></details>
+  <details><summary>Payload JSON (no token)</summary><pre id="json"></pre></details>
   <script src="popup.js"></script>
 </body>
 </html>

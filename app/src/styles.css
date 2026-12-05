@@ -1,20 +1,20 @@
 html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
 
-:root { --spring: cubic-bezier(.3, 1.3, .5, 1); } /* pegas, overshoot ±3% */
+:root { --spring: cubic-bezier(.3, 1.3, .5, 1); } /* spring, ±3% overshoot */
 
-/* Kartu kaca: ditambatkan ke pojok kanan atas jendela; lebar/tinggi/radius diatur main.js dan dianimasikan. */
+/* Glass card: pinned to the window's top-right corner; main.js sets and animates its width/height/radius. */
 .g {
   position: absolute; top: 0; right: 0; width: 100vw; height: 100vh;
   border-radius: 28px; overflow: hidden;
-  /* Cadangan bila wallpaper tidak terbaca (mis. latar warna polos): kaca gelap tanpa blur. */
+  /* Fallback when the wallpaper can't be read (e.g. a solid colour background): dark glass, no blur. */
   background: rgba(18,22,34,.72);
   color: #fff; font-family: "Segoe UI Variable", "Segoe UI", sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,.25);
   transition: width .45s var(--spring), height .45s var(--spring), border-radius .45s var(--spring);
 }
-.g.press { transition-duration: .1s; transition-timing-function: ease-out; } /* squish 2% saat klik */
+.g.press { transition-duration: .1s; transition-timing-function: ease-out; } /* 2% squish on click */
 .g.has-wall { background: transparent; }
 
-/* Isi widget: berukuran tetap = ukuran tujuan (tidak ikut "melar" selama animasi), ditambat kanan atas. */
+/* Widget content: fixed at the target size (it doesn't stretch during the animation), anchored top-right. */
 .content {
   position: absolute; top: 0; right: 0; z-index: 1; width: 100%; height: 100%; box-sizing: border-box;
   padding: 18px 20px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 14px 16px;
@@ -24,7 +24,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 .g.fading .content { opacity: 0; transform: scale(.96); transition-duration: .15s; }
 @media (prefers-reduced-motion: reduce) { .g, .content { transition: none !important; } }
 
-/* Tombol ukuran ala macOS: merah S, kuning M, hijau L. Aktif = warna penuh, lainnya redup. */
+/* macOS-style size buttons: red S, yellow M, green L. Active = full colour, the rest dimmed. */
 .title { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
 .lights { display: flex; gap: 7px; margin-top: 8px; flex: none; transition: opacity .2s; }
 .tl {
@@ -41,22 +41,22 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 }
 .lights:hover .tl span { opacity: 1; }
 .tl:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-/* Ukuran S sempit: titik lebih kecil, melayang di pojok, muncul hanya saat widget di-hover/fokus. */
+/* S is narrow: smaller dots floating in the corner, shown only while the widget is hovered/focused. */
 .size-s .lights { position: absolute; top: 11px; left: 16px; margin: 0; gap: 5px; opacity: 0; }
 .size-s .tl { width: 10px; height: 10px; }
 .size-s .tl span { font-size: 7px; }
 .size-s .g:hover .lights, .size-s .lights:focus-within { opacity: 1; }
-/* Wallpaper terang: bayangan teks lebih tegas (kaca juga digelapkan lewat --dim dari main.js). */
+/* Bright wallpaper: stronger text shadows (main.js also darkens the glass via --dim). */
 .g.bright { text-shadow: 0 0 1px rgba(0,0,0,.5), 0 1px 3px rgba(0,0,0,.45), 0 0 10px rgba(0,0,0,.25); }
 .g.bright .cap { background-color: rgba(8,12,24,.08); }
-/* Teks abu-abu kecil dibuat lebih putih & tebal supaya tak tenggelam di latar terang. */
+/* Small grey text gets whiter and bolder so it doesn't sink into a bright background. */
 .g.bright .sub, .g.bright .meta, .g.bright .lb, .g.bright .small, .g.bright .t, .g.bright .due { color: rgba(255,255,255,.92); font-weight: 600; }
 
-/* Kaca buram: potongan wallpaper (diposisikan main.js) di-blur, lalu dilapisi kilau + pinggiran terang. */
+/* Frosted glass: a blurred slice of the wallpaper (positioned by main.js) under a sheen and a bright rim. */
 .glass { position: absolute; inset: 0; z-index: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
-/* Gambar sudah di-blur di canvas (main.js buildWall) → tanpa CSS filter; layer sendiri supaya tak di-repaint saat kartu beranimasi. */
+/* Already blurred on a canvas (main.js buildWall) → no CSS filter; its own layer so it isn't repainted while the card animates. */
 #wall { position: absolute; z-index: 0; background: 0 0 / 100% 100% no-repeat; will-change: transform; }
-/* Liquid glass: bentuk wallpaper tetap terlihat, hanya disaput putih tipis + cahaya di tepi dalam. */
+/* Liquid glass: wallpaper shapes stay visible under a thin white wash and a glow along the inner edge. */
 .glass::after {
   content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit;
   background:
@@ -67,7 +67,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
     inset 0 0 18px rgba(255,255,255,.22),
     inset 0 0 2px rgba(255,255,255,.35);
 }
-/* Pinggiran kaca: garis 1.5px bergradasi (terang kiri-atas → pudar → agak terang kanan-bawah). */
+/* Glass rim: a 1.5px gradient line (bright top-left → faded → slightly bright bottom-right). */
 .glass::before {
   content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; padding: 1.5px;
   background: linear-gradient(140deg, rgba(255,255,255,.95), rgba(255,255,255,.25) 30%, rgba(255,255,255,.06) 55%, rgba(255,255,255,.18) 80%, rgba(255,255,255,.6));
@@ -75,12 +75,12 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
   -webkit-mask-composite: xor; mask-composite: exclude;
 }
 
-/* Ukuran S: tanggal + kelas berikutnya saja. M/L memakai layout dua kolom (L hanya lebih banyak baris). */
-.size-s .content { grid-template-columns: 1fr; padding: 28px 16px 16px; gap: 12px; } /* atas lebih lega untuk titik ukuran */
+/* S: date + next class only. M/L use the two-column layout (L just shows more rows). */
+.size-s .content { grid-template-columns: 1fr; padding: 28px 16px 16px; gap: 12px; } /* extra top room for the size dots */
 .size-s header { grid-column: 1; }
 .size-s .today, .size-s .tasks { display: none; }
 .size-s .note { display: none; }
-/* Tombol "Clear data": hanya di ukuran L, kiri bawah (dasar kolom kiri). */
+/* "Clear data" button: L size only, bottom-left (foot of the left column). */
 .clear {
   display: none; margin-top: auto; align-self: flex-start; padding: 5px 12px; border-radius: 10px; cursor: pointer;
   font: 11px "Segoe UI Variable", "Segoe UI", sans-serif; color: rgba(255,255,255,.8);

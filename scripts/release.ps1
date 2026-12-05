@@ -1,17 +1,17 @@
 <#
-  Rilis versi baru BINUSMaya Widget: naikkan versi di 4 file, build installer, zip extension,
-  lalu kumpulkan semuanya di dist\<versi>\ (siap di-share).
+  Release a new BINUSMaya Widget version: bump the version in 4 files, build the installer, zip the extension,
+  and collect everything in dist\<version>\ (ready to share).
 
-  Pakai (dari folder proyek):
+  Usage (from the project folder):
     powershell -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Version 0.1.1
-    powershell -ExecutionPolicy Bypass -File .\scripts\release.ps1               # versi tidak diubah
-    powershell -ExecutionPolicy Bypass -File .\scripts\release.ps1 -SkipBuild    # tanpa build installer (cepat)
+    powershell -ExecutionPolicy Bypass -File .\scripts\release.ps1               # keep the current version
+    powershell -ExecutionPolicy Bypass -File .\scripts\release.ps1 -SkipBuild    # skip the installer build (fast)
 #>
 param([string]$Version, [switch]$SkipBuild)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 
-# File yang menyimpan nomor versi, dan pola baris versinya (hanya kemunculan pertama yang diganti).
+# Files holding the version number, and the pattern of their version line (only the first match is replaced).
 $targets = @(
   @{ Path = 'app\src-tauri\tauri.conf.json'; Pattern = '("version"\s*:\s*")[^"]+(")' },
   @{ Path = 'app\package.json';              Pattern = '("version"\s*:\s*")[^"]+(")' },
@@ -22,43 +22,43 @@ $targets = @(
 function Get-Ver($t) {
   $text = [IO.File]::ReadAllText((Join-Path $root $t.Path))
   $m = [regex]::Match($text, $t.Pattern.Replace('[^"]+', '([^"]+)'))
-  if (-not $m.Success) { throw "Versi tidak ditemukan di $($t.Path)" }
+  if (-not $m.Success) { throw "No version found in $($t.Path)" }
   $m.Groups[2].Value
 }
 
 if ($Version) {
-  if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Format versi harus X.Y.Z, misalnya 0.1.1" }
+  if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like X.Y.Z, e.g. 0.1.1" }
   foreach ($t in $targets) {
     $file = Join-Path $root $t.Path
     $text = [IO.File]::ReadAllText($file)
     $new = ([regex]$t.Pattern).Replace($text, "`${1}$Version`${2}", 1)
-    [IO.File]::WriteAllText($file, $new)   # UTF-8 tanpa BOM, akhir baris dipertahankan
+    [IO.File]::WriteAllText($file, $new)   # UTF-8 without BOM, line endings preserved
   }
-  Write-Host "Versi diubah ke $Version"
+  Write-Host "Version set to $Version"
 }
 
-# Pastikan keempat file berversi sama (mencegah rilis setengah jadi).
+# Make sure all four files agree on the version (prevents half-done releases).
 $vers = $targets | ForEach-Object { Get-Ver $_ } | Select-Object -Unique
-if (@($vers).Count -ne 1) { throw "Versi tidak sama di semua file: $($vers -join ', '). Jalankan dengan -Version X.Y.Z" }
+if (@($vers).Count -ne 1) { throw "Versions differ between files: $($vers -join ', '). Run with -Version X.Y.Z" }
 $ver = @($vers)[0]
 
 $dist = Join-Path $root "dist\$ver"
 New-Item -ItemType Directory -Force $dist | Out-Null
 Compress-Archive -Path (Join-Path $root 'extension\*') -DestinationPath (Join-Path $dist 'extension.zip') -Force
 Copy-Item (Join-Path $root 'README.md') $dist -Force
-Write-Host "Extension di-zip"
+Write-Host "Extension zipped"
 
 if (-not $SkipBuild) {
   if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { $env:Path += ";$env:USERPROFILE\.cargo\bin" }
-  Write-Host "Build installer (bisa 2-8 menit)..."
+  Write-Host "Building the installer (takes 2-8 minutes)..."
   Push-Location (Join-Path $root 'app')
   try {
     npm run tauri build
-    if ($LASTEXITCODE -ne 0) { throw "Build gagal (lihat pesan di atas)" }
+    if ($LASTEXITCODE -ne 0) { throw "Build failed (see the output above)" }
   } finally { Pop-Location }
   $setup = Join-Path $root "app\src-tauri\target\release\bundle\nsis\BINUSMaya Widget_${ver}_x64-setup.exe"
   Copy-Item $setup $dist -Force
 }
 
-Write-Host "`nSelesai: versi $ver di $dist"
+Write-Host "`nDone: version $ver in $dist"
 Get-ChildItem $dist | ForEach-Object { Write-Host ("  {0}  ({1:N0} KB)" -f $_.Name, ($_.Length / 1KB)) }

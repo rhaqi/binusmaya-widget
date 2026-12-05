@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "BINUSMaya Widget Bridge",
   "version": "0.4.1",
-  "description": "Ambil jadwal & tugas BINUSMaya milikmu untuk widget desktop.",
+  "description": "Pulls your own BINUSMaya schedule and tasks into the desktop widget.",
   "permissions": ["webRequest", "storage", "alarms"],
   "host_permissions": [
     "https://lms.binus.ac.id/*",

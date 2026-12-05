@@ -1,5 +1,5 @@
-// Aturan keamanan (SPEC bagian 8): header/token hanya disimpan di chrome.storage.session
-// dan hanya dikirim ke API BINUSMaya. Jangan pernah console.log header, token, atau body.
+// Security rules (SPEC section 8): headers and the token live only in chrome.storage.session
+// and only ever go to the BINUSMaya API. Never console.log headers, the token or the request body.
 
 const SCHED = 'https://func-bm7-schedule-prod.azurewebsites.net/api/Schedule/Month-v1/';
 const FORUM = 'https://apim-bm7-prod-web.azure-api.net/func-bm7-forum-prod/Forum/';
@@ -9,7 +9,7 @@ const KEEP = ['authorization', 'academiccareer', 'institution', 'roid', 'roleid'
 const APP_URL = 'http://127.0.0.1:47821/ingest';
 const MIN_GAP_MS = 5 * 60 * 1000;
 
-// Hanya rekam request asli dari halaman BINUSMaya (bukan request ulang milik extension ini, bukan preflight OPTIONS).
+// Record only the page's own requests (not this extension's replays, not OPTIONS preflights).
 const fromPage = d => d.initiator === 'https://lms.binus.ac.id' && d.method === 'POST';
 
 chrome.webRequest.onBeforeRequest.addListener(d => {
@@ -25,7 +25,7 @@ chrome.webRequest.onBeforeSendHeaders.addListener(d => {
   if (!Object.keys(headers).some(k => k.toLowerCase() === 'authorization')) return;
   chrome.storage.session.set({ headers }).then(async () => {
     const { lastOkAt = 0 } = await chrome.storage.local.get('lastOkAt');
-    // Rekaman baru → refresh, kecuali baru saja sukses (halaman BINUSMaya bisa kirim beberapa request sekaligus).
+    // New recording → refresh, unless one just succeeded (the page can fire several requests at once).
     if (Date.now() - lastOkAt > MIN_GAP_MS) setTimeout(refresh, 2000);
   });
 }, { urls: [SCHED + '*'] }, ['requestHeaders', 'extraHeaders']);
@@ -41,8 +41,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
 let running = null;
 function refresh() { return running ??= doRefresh().then(pushToApp).finally(() => { running = null; }); }
 
-// Kirim data terakhir + status terkini ke app widget. Kalau app tidak menyala, data tetap di storage
-// dan otomatis terkirim di siklus berikutnya. Payload tidak pernah berisi token/header/body request.
+// Send the latest data plus current status to the widget app. If the app isn't running, the data stays
+// in storage and goes out on the next cycle. The payload never contains the token, headers or request body.
 async function pushToApp() {
   const { payload, status } = await chrome.storage.local.get(['payload', 'status']);
   if (!status) return;
@@ -54,7 +54,7 @@ async function pushToApp() {
     });
     await chrome.storage.local.set({ appSync: res.ok ? { okAt: Date.now() } : { error: `HTTP ${res.status}` } });
   } catch {
-    await chrome.storage.local.set({ appSync: { error: 'app widget tidak menyala' } });
+    await chrome.storage.local.set({ appSync: { error: 'widget app is not running' } });
   }
 }
 
@@ -62,7 +62,7 @@ async function doRefresh() {
   const save = (status, extra = {}) => chrome.storage.local.set({ status, message: null, ...extra });
   const { headers, body } = await chrome.storage.session.get(['headers', 'body']);
   if (!headers) return save('needsLogin');
-  if (!body) return save('error', { message: 'Body request jadwal tidak terekam (perlu fallback content script).' });
+  if (!body) return save('error', { message: 'Schedule request body was not recorded (needs the content-script fallback).' });
 
   try {
     const now = new Date();
@@ -71,16 +71,16 @@ async function doRefresh() {
     for (const m of months) {
       const res = await fetch(`${SCHED}${m.getFullYear()}-${m.getMonth() + 1}-1`, { method: 'POST', headers, body });
       if (res.status === 401 || res.status === 403) {
-        // Token kedaluwarsa: buang rekaman, tunggu user buka BINUSMaya lagi.
+        // Token expired: drop the recording and wait for the user to open BINUSMaya again.
         await chrome.storage.session.remove('headers');
         return save('needsLogin');
       }
-      if (!res.ok) return save('error', { message: `Jadwal gagal diambil (HTTP ${res.status})` });
+      if (!res.ok) return save('error', { message: `Couldn't fetch the schedule (HTTP ${res.status})` });
       const text = await res.text();
-      // 204 / body kosong = bulan itu belum ada jadwal (mis. bulan depan belum diisi kampus), bukan error.
+      // 204 / empty body = no schedule for that month yet (e.g. next month isn't published), not an error.
       if (text) days.push(...JSON.parse(text));
     }
-    if (!days.length) return save('error', { message: 'Jadwal bulan ini dan bulan depan kosong (HTTP 204).' });
+    if (!days.length) return save('error', { message: 'Both this month and next month came back empty (HTTP 204).' });
     const { payload, debug, refs } = normalize(days);
     await checkDetails(payload.tasks, refs, headers, debug);
     await save('ok', { payload, debug, lastOkAt: Date.now() });
@@ -89,10 +89,10 @@ async function doRefresh() {
   }
 }
 
-// Forum: firstResponseDate tahun 0001 = belum membalas.
+// Forum: a firstResponseDate in the year 0001 means the user hasn't replied.
 const forumDone = th => (typeof th?.firstResponseDate === 'string' ? !th.firstResponseDate.startsWith('0001') : null);
-// Tugas non-forum: "totalAttemp" (typo dari server) & "lastAttempt". Field "status"/"assessmentStatus" sengaja
-// TIDAK dipakai (nilainya "Incomplete" baik sudah maupun belum kumpul). Bentuk tak dikenal → null, bukan "belum".
+// Non-forum task: "totalAttemp" (the server's typo) and "lastAttempt". "status"/"assessmentStatus" are deliberately
+// NOT used: they read "Incomplete" whether or not the work was submitted. Unknown shapes give null, never "not yet".
 const assessDone = a => {
   const n = a?.totalAttemp;
   if (n > 0 || (a?.lastAttempt !== undefined && a.lastAttempt !== null)) return true;
@@ -100,9 +100,9 @@ const assessDone = a => {
   return null;
 };
 
-// Status detail tugas: hanya GET (baca), gabungan forum + non-forum maks MAX_DETAIL per siklus, deadline terdekat dulu.
-// Tugas non-forum yang sudah pernah terbukti done=true diingat (ID saja) di storage.local → tidak dicek ulang.
-// Gagal di sini tidak menandai needsLogin: jadwal barusan sukses dengan token yang sama. Gagal → done tetap null.
+// Task detail status: GET only (read), forums and non-forum tasks share MAX_DETAIL calls per cycle, nearest deadline first.
+// Non-forum tasks once confirmed done=true are remembered (IDs only) in storage.local and never rechecked.
+// A failure here doesn't set needsLogin, since the schedule just succeeded with the same token. Failure → done stays null.
 async function checkDetails(tasks, refs, headers, debug) {
   const getHeaders = Object.fromEntries(Object.entries(headers).filter(([k]) => k.toLowerCase() !== 'content-type'));
   const { doneAssessments = [] } = await chrome.storage.local.get('doneAssessments');
@@ -111,7 +111,7 @@ async function checkDetails(tasks, refs, headers, debug) {
   const checks = (debug.checks = {});
   const errors = [];
 
-  for (const t of tasks) if (t.kind !== 'forum' && doneIds.has(t.id)) { t.done = true; checks[t.id] = 'diingat (sudah)'; }
+  for (const t of tasks) if (t.kind !== 'forum' && doneIds.has(t.id)) { t.done = true; checks[t.id] = 'remembered (done)'; }
 
   const pending = tasks
     .filter(t => Date.parse(t.dueUtc) > now && t.done !== true)
@@ -130,30 +130,30 @@ async function checkDetails(tasks, refs, headers, debug) {
       : `${ASSESS}${r.classId}/ClassSessionContent/${r.classSessionContentId}/Opening/Platform/Web`;
     try {
       const res = await fetch(url, { headers: getHeaders });
-      if (!res.ok) { checks[t.id] = `gagal HTTP ${res.status}`; errors.push(`${t.kind} HTTP ${res.status}`); continue; }
+      if (!res.ok) { checks[t.id] = `failed HTTP ${res.status}`; errors.push(`${t.kind} HTTP ${res.status}`); continue; }
       const data = await res.json();
       t.done = t.kind === 'forum' ? forumDone(data) : assessDone(data);
       if (t.done === null && t.kind !== 'forum') {
-        // Nama field saja (tanpa nilai) untuk diagnosa bila bentuk respons berbeda dari dugaan.
+        // Field names only (no values), to debug a response shape we didn't expect.
         debug.assessKeys = Object.keys(data ?? {}).slice(0, 40);
       }
-      checks[t.id] = `dicek: ${t.done == null ? 'tidak terbaca' : t.done ? 'sudah' : 'belum'}`;
+      checks[t.id] = `checked: ${t.done == null ? 'unreadable' : t.done ? 'done' : 'not yet'}`;
       if (t.done === true && t.kind !== 'forum') doneIds.add(t.id);
     } catch (e) {
-      checks[t.id] = `gagal (${e?.message ?? e})`;
+      checks[t.id] = `failed (${e?.message ?? e})`;
       errors.push(`${t.kind} ${e?.message ?? e}`);
     }
   }
-  if (errors.length) debug.detailError = `Detail tugas gagal: ${[...new Set(errors)].join(', ')}`;
-  // Simpan hanya ID yang masih ada di jadwal supaya daftar tidak membengkak.
+  if (errors.length) debug.detailError = `Task detail failed: ${[...new Set(errors)].join(', ')}`;
+  // Keep only IDs still on the schedule so the list doesn't grow forever.
   const current = new Set(tasks.map(t => t.id));
   await chrome.storage.local.set({ doneAssessments: [...doneIds].filter(id => current.has(id)) });
 }
 
 const withTz = (s, tz) => (s && !/(Z|[+-]\d\d:\d\d)$/i.test(s) ? s + tz : s ?? null);
-// Tanggal dari API = waktu lokal WIB tanpa offset → tambahkan +07:00 supaya ISO-nya jelas.
+// API dates are local WIB time with no offset → append +07:00 so the ISO string is unambiguous.
 const wib = s => withTz(s, '+07:00');
-// dueDateUtc kadang datang tanpa "Z" (mis. "2026-12-15T16:30:00"), padahal nilainya UTC.
+// dueDateUtc sometimes arrives without its "Z" (e.g. "2026-12-15T16:30:00") even though the value is UTC.
 const utc = s => withTz(s, 'Z');
 
 function normalize(days) {
@@ -161,12 +161,12 @@ function normalize(days) {
   for (const day of days) {
     for (const it of day.Schedule ?? []) {
       const cp = it.customParam ?? {};
-      const seen = (types[it.scheduleType ?? '(kosong)'] ??= []);
+      const seen = (types[it.scheduleType ?? '(empty)'] ??= []);
       const label = `${it.title} — ${it.content}`;
       if (seen.length < 3 && !seen.includes(label)) seen.push(label);
 
       if (it.assessmentActivity != null) {
-        // Tugas muncul berulang tiap hari selama rentangnya → dedup per assessmentId.
+        // A task repeats on every day of its range → dedup by assessmentId.
         const id = cp.assessmentId ?? it.scheduleId;
         if (tasks.has(id)) continue;
         refs.set(id, { classId: cp.classId, threadId: cp.threadId, classSessionContentId: cp.classSessionContentId });
@@ -181,13 +181,13 @@ function normalize(days) {
           dueUtc: utc(cp.dueDateUtc),
           session: cp.sessionNumber != null ? Number(cp.sessionNumber) : null,
           done: null,
-          // Format dicocokkan dari navigasi web BINUSMaya. URL halaman tugas non-forum belum diketahui (SPEC 11).
+          // Format taken from navigating the BINUSMaya site. The page URL for non-forum tasks is still unknown (SPEC 11).
           url: isForum && cp.classId && cp.classSessionId && cp.threadId
             ? `https://lms.binus.ac.id/lms/course/${cp.classId}/session/${cp.classSessionId}/forum/thread/${cp.threadId}`
             : null,
         });
       } else if (it.scheduleType !== 'Event') {
-        // shortcut: event kampus (scheduleType "Event") dibuang; kirim terpisah bila setting showEvents dibuat di app.
+        // shortcut: campus events (scheduleType "Event") are dropped; send them separately once the app has a showEvents setting.
         classes.set(it.scheduleId, {
           id: it.scheduleId,
           course: it.content,

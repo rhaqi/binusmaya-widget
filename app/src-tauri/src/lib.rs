@@ -6,25 +6,25 @@ use tauri::{
     App, AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, WebviewWindow, Wry,
 };
 
-// Item tray "Size: …" disimpan supaya centangnya bisa disamakan saat ukuran diganti dari tombol di widget.
+// The tray's "Size: …" items, kept so their checkmarks can follow size changes made from the widget's buttons.
 struct SizeItems(Vec<CheckMenuItem<Wry>>);
 
-// Jendela SELALU berukuran tetap (≥ ukuran L + ruang overshoot animasi); ganti ukuran S/M/L hanya menganimasikan
-// kartu di dalamnya. Mengubah ukuran jendela Windows menimbulkan 1 frame kosong/bergeser (WebView2 menggambar ulang).
+// The window ALWAYS keeps this size (≥ the Large card plus animation overshoot); switching S/M/L only animates the
+// card inside it. Resizing a native window produces one blank/shifted frame while WebView2 repaints.
 const WIN_W: f64 = 480.0;
 const WIN_H: f64 = 600.0;
 
-// Kotak kartu (lebar, tinggi; logis, menempel pojok kanan atas jendela). Di luar kotak ini klik diteruskan ke desktop.
+// The card's box (width, height; logical px, pinned to the window's top-right). Clicks outside it fall through to the desktop.
 struct HitSize(std::sync::Mutex<(f64, f64)>);
 
-// Ukuran widget ala macOS (id, label tray, lebar, tinggi dalam piksel logis). Medium = ukuran SPEC.
+// macOS-style widget sizes (id, tray label, width, height in logical px). Medium matches the SPEC size.
 const SIZES: [(&str, &str, f64, f64); 3] = [
     ("s", "Small", 230.0, 230.0),
     ("m", "Medium", 460.0, 340.0),
     ("l", "Large", 460.0, 580.0),
 ];
 
-// Hanya bind ke loopback (SPEC bagian 8): tidak bisa diakses dari jaringan.
+// Bind to loopback only (SPEC section 8) so nothing on the network can reach it.
 const ADDR: &str = "127.0.0.1:47821";
 const MAX_BODY: usize = 1024 * 1024;
 
@@ -37,19 +37,19 @@ fn read_cache(app: &AppHandle) -> Option<Value> {
     serde_json::from_str::<Value>(&text).ok().filter(Value::is_object)
 }
 
-// Tulis ke file sementara lalu rename, supaya cache lama tidak rusak kalau app mati di tengah penulisan.
+// Write to a temp file and rename, so the old cache survives if the app dies mid-write.
 fn save_cache(app: &AppHandle, v: &Value) -> io::Result<()> {
-    let path = cache_path(app).ok_or_else(|| io::Error::other("app data dir tidak ada"))?;
+    let path = cache_path(app).ok_or_else(|| io::Error::other("no app data dir"))?;
     fs::create_dir_all(path.parent().unwrap())?;
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, serde_json::to_vec(v)?)?;
     fs::rename(tmp, path)
 }
 
-// Tombol "Clear data": hapus cache (mis. data rusak). Data baru datang lagi dari extension saat refresh berikutnya.
+// "Clear data" button: delete the cache (e.g. when it's corrupted). Fresh data arrives on the extension's next refresh.
 #[tauri::command]
 fn clear_cache(app: AppHandle) -> Result<(), String> {
-    let path = cache_path(&app).ok_or("app data dir tidak ada")?;
+    let path = cache_path(&app).ok_or("no app data dir")?;
     for p in [path.with_extension("json.tmp"), path] {
         match fs::remove_file(&p) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e.to_string()),
@@ -68,37 +68,37 @@ fn handle(app: &AppHandle, req: &mut tiny_http::Request) -> (u16, &'static str) 
     if *req.method() != tiny_http::Method::Post || req.url() != "/ingest" {
         return (404, "not found");
     }
-    // Hanya extension (Origin chrome-extension://...) atau request tanpa Origin; tolak halaman web lain.
+    // Accept only the extension (Origin chrome-extension://...) or requests without an Origin; reject web pages.
     if let Some(o) = req.headers().iter().find(|h| h.field.equiv("Origin")) {
         if !o.value.as_str().starts_with("chrome-extension://") {
-            return (403, "origin ditolak");
+            return (403, "origin rejected");
         }
     }
     let mut body = Vec::new();
     if req.as_reader().take(MAX_BODY as u64 + 1).read_to_end(&mut body).is_err() {
-        return (400, "gagal membaca body");
+        return (400, "could not read body");
     }
     if body.len() > MAX_BODY {
         return (413, "payload > 1 MB");
     }
     let Ok(mut v) = serde_json::from_slice::<Value>(&body) else {
-        return (400, "bukan JSON");
+        return (400, "not JSON");
     };
     if !v["status"].is_string() {
-        return (400, "status tidak ada");
+        return (400, "missing status");
     }
     let has_data = v["classes"].is_array() && v["tasks"].is_array();
     if v["status"] == "ok" && !has_data {
-        return (400, "classes/tasks tidak ada");
+        return (400, "missing classes/tasks");
     }
     if !has_data {
-        // needsLogin/error tanpa data: pertahankan data lama (termasuk fetchedAt), hanya perbarui status.
+        // needsLogin/error without data: keep the old data (fetchedAt included) and update only the status.
         let mut old = read_cache(app).unwrap_or_else(|| json!({ "classes": [], "tasks": [] }));
         old["status"] = v["status"].take();
         v = old;
     }
     if save_cache(app, &v).is_err() {
-        return (500, "gagal menyimpan cache");
+        return (500, "could not save cache");
     }
     let _ = app.emit("cache-updated", &v);
     (200, "ok")
@@ -108,7 +108,7 @@ fn serve(app: AppHandle) {
     let server = match tiny_http::Server::http(ADDR) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("server lokal gagal start di {ADDR}: {e}");
+            eprintln!("local server failed to start on {ADDR}: {e}");
             return;
         }
     };
@@ -118,8 +118,8 @@ fn serve(app: AppHandle) {
     }
 }
 
-// Widget dikunci di pojok kanan atas area kerja monitor utama (tidak bisa digeser).
-// Mengembalikan true bila posisinya perlu dipindah.
+// The widget is locked to the top-right of the primary monitor's work area (it can't be dragged).
+// Returns true when it had to be moved.
 fn pin_top_right(win: &WebviewWindow) -> tauri::Result<bool> {
     let Some(m) = win.primary_monitor()? else { return Ok(false) };
     let area = m.work_area();
@@ -150,13 +150,13 @@ fn read_size(app: &AppHandle) -> String {
 }
 
 fn save_size(app: &AppHandle, size: &str) -> io::Result<()> {
-    let path = settings_path(app).ok_or_else(|| io::Error::other("app config dir tidak ada"))?;
+    let path = settings_path(app).ok_or_else(|| io::Error::other("no app config dir"))?;
     fs::create_dir_all(path.parent().unwrap())?;
     fs::write(path, json!({ "size": size }).to_string())
 }
 
-// Ubah ukuran + posisi dalam SATU SetWindowPos dengan pojok kanan atas tetap. Kalau dua langkah
-// (set_size lalu set_position), jendela sempat melebar ke kanan dulu lalu meloncat ke kiri.
+// Set size and position in ONE SetWindowPos call, keeping the top-right corner fixed. Doing it in two steps
+// (set_size, then set_position) makes the window grow to the right first and then jump left.
 fn place(win: &WebviewWindow, w: f64, h: f64) -> tauri::Result<()> {
     let Some(m) = win.primary_monitor()? else { return win.set_size(LogicalSize::new(w, h)) };
     let s = m.scale_factor();
@@ -196,26 +196,25 @@ fn get_size(app: AppHandle) -> String {
     read_size(&app)
 }
 
-// Simpan pilihan ukuran (tombol traffic light / tray). Jendela diubah terpisah lewat resize_window,
-// karena urutannya diatur animasi di main.js (membesar: jendela dulu; mengecil: kartu dulu).
+// Save the chosen size (traffic-light buttons / tray). The window itself never resizes; main.js animates the card.
 #[tauri::command]
 fn set_size(app: AppHandle, size: String) -> Result<(), String> {
     if !SIZES.iter().any(|s| s.0 == size) {
-        return Err("ukuran tidak dikenal".into());
+        return Err("unknown size".into());
     }
     save_size(&app, &size).map_err(|e| e.to_string())?;
     sync_size_checks(&app, &size);
     Ok(())
 }
 
-// main.js melaporkan ukuran kartu (saat animasi: gabungan ukuran lama & baru) untuk area klik.
+// main.js reports the card's size (during an animation, the union of old and new) for the click area.
 #[tauri::command]
 fn set_hit_rect(hit: tauri::State<HitSize>, w: f64, h: f64) {
     *hit.0.lock().unwrap() = (w.clamp(0.0, WIN_W), h.clamp(0.0, WIN_H));
 }
 
-// Klik tembus: jendela transparan tetap "menangkap" klik di area kosongnya, jadi posisi mouse dicek ±25×/detik.
-// Di luar kartu → set_ignore_cursor_events(true) (klik jatuh ke desktop); di atas kartu → normal.
+// Click-through: a transparent window still swallows clicks on its empty area, so check the cursor ~25×/second.
+// Outside the card → set_ignore_cursor_events(true) (clicks reach the desktop); over the card → normal.
 #[cfg(windows)]
 fn watch_cursor(win: WebviewWindow) {
     use windows::Win32::{Foundation::POINT, UI::WindowsAndMessaging::GetCursorPos};
@@ -236,9 +235,9 @@ fn watch_cursor(win: WebviewWindow) {
     }
 }
 
-// Wallpaper yang sedang tampil di monitor tempat widget berada, plus mode tampilnya
-// (0 center, 1 tile, 2 stretch, 3 fit, 4 fill, 5 span). Lewat API resmi IDesktopWallpaper,
-// karena TranscodedWallpaper tidak selalu sama dengan gambar slideshow yang tampil.
+// The wallpaper currently shown on the widget's monitor, plus its fit mode
+// (0 center, 1 tile, 2 stretch, 3 fit, 4 fill, 5 span). Uses the official IDesktopWallpaper API,
+// because TranscodedWallpaper doesn't always match the slideshow image on screen.
 #[cfg(windows)]
 fn current_wallpaper(win: &WebviewWindow) -> Option<(PathBuf, i32)> {
     use windows::core::PCWSTR;
@@ -246,7 +245,7 @@ fn current_wallpaper(win: &WebviewWindow) -> Option<(PathBuf, i32)> {
     use windows::Win32::UI::Shell::{DesktopWallpaper, IDesktopWallpaper};
     let pos = win.outer_position().ok()?;
     unsafe {
-        // Command sinkron berjalan di main thread yang COM-nya sudah aktif; hasil "sudah diinisialisasi" diabaikan.
+        // Sync commands run on the main thread where COM is already up; the "already initialized" result is ignored.
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let dw: IDesktopWallpaper = CoCreateInstance(&DesktopWallpaper, None, CLSCTX_ALL).ok()?;
         let fit = dw.GetPosition().ok()?.0;
@@ -277,7 +276,7 @@ fn wallpaper_source(win: &WebviewWindow) -> (PathBuf, i32) {
     (PathBuf::from(appdata).join(r"Microsoft\Windows\Themes\TranscodedWallpaper"), 4)
 }
 
-// Kunci (path + waktu ubah) supaya UI hanya memuat ulang gambar saat slideshow berganti.
+// Key (path + modified time) so the UI only reloads the image when the slideshow changes.
 #[tauri::command]
 fn wallpaper_info(window: WebviewWindow) -> Value {
     let (path, fit) = wallpaper_source(&window);
@@ -294,10 +293,10 @@ fn wallpaper(window: WebviewWindow) -> Result<tauri::ipc::Response, String> {
     fs::read(wallpaper_source(&window).0).map(tauri::ipc::Response::new).map_err(|e| e.to_string())
 }
 
-// Posisi jendela relatif ke monitornya (piksel logis CSS), untuk menaruh potongan wallpaper yang pas di belakang kartu.
+// Window position relative to its monitor (logical CSS px), used to line the wallpaper up behind the card.
 #[tauri::command]
 fn geometry(window: WebviewWindow) -> Result<Value, String> {
-    let m = window.current_monitor().map_err(|e| e.to_string())?.ok_or("monitor tidak ditemukan")?;
+    let m = window.current_monitor().map_err(|e| e.to_string())?.ok_or("monitor not found")?;
     let s = m.scale_factor();
     let pos = window.outer_position().map_err(|e| e.to_string())?;
     let size = window.outer_size().map_err(|e| e.to_string())?;
@@ -341,9 +340,9 @@ fn build_tray(app: &App) -> tauri::Result<()> {
             let Some(w) = app.get_webview_window("main") else { return };
             let id = e.id.as_ref();
             if let Some(size) = id.strip_prefix("size-") {
-                // Windows sudah membalik centang item yang diklik: kembalikan dulu ke ukuran tersimpan.
-                // Widget yang menjalankan animasi lalu memanggil set_size (centang ikut diperbarui di sana);
-                // permintaan saat animasi masih berjalan diabaikan, jadi centang tetap benar.
+                // Windows has already toggled the clicked item's check: reset to the saved size first.
+                // The widget runs the animation and then calls set_size, which updates the checks;
+                // requests arriving mid-animation get ignored, so the checks stay correct.
                 sync_size_checks(app, &read_size(app));
                 let _ = app.emit("size-requested", size);
                 return;
@@ -359,7 +358,7 @@ fn build_tray(app: &App) -> tauri::Result<()> {
                     let _ = app.emit("unhide-all", ());
                 }
                 "top" => {
-                    // Default widget "menempel" di desktop (di belakang jendela lain); toggle ini menaruhnya di atas.
+                    // By default the widget sits on the desktop behind other windows; this toggle puts it on top.
                     let on = top.is_checked().unwrap_or(false);
                     let _ = w.set_always_on_bottom(!on);
                     let _ = w.set_always_on_top(on);
@@ -380,7 +379,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .invoke_handler(tauri::generate_handler![get_cache, clear_cache, get_size, set_size, set_hit_rect, wallpaper, wallpaper_info, geometry])
         .on_window_event(|w, e| {
-            // Kalau Windows memindahkan widget (ganti resolusi/skala, Win+panah), kembalikan ke kanan atas.
+            // If Windows moves the widget (resolution/scale change, Win+arrow), put it back in the top-right.
             if matches!(e, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
                 if let Some(win) = w.app_handle().get_webview_window(w.label()) {
                     if pin_top_right(&win).unwrap_or(false) {
@@ -400,7 +399,7 @@ pub fn run() {
                 }
             }
             build_tray(app)?;
-            // Autostart hanya untuk build rilis, supaya exe debug tidak ikut terdaftar di startup Windows.
+            // Autostart only in release builds, so debug exes don't get registered to start with Windows.
             #[cfg(not(debug_assertions))]
             {
                 use tauri_plugin_autostart::ManagerExt;

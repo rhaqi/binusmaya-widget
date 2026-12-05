@@ -3,7 +3,7 @@ const { listen } = window.__TAURI__.event;
 const { openUrl } = window.__TAURI__.opener;
 const { sendNotification, isPermissionGranted, requestPermission } = window.__TAURI__.notification;
 
-// Ikon garis tipis (path dari Tabler Icons, MIT), disimpan lokal — tanpa CDN.
+// Thin line icons (paths from Tabler Icons, MIT), stored locally, no CDN.
 const ICON = {
   refresh: '<path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/>',
   forum: '<path d="M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1"/>',
@@ -19,7 +19,7 @@ const icon = name => {
 
 const $ = id => document.getElementById(id);
 const HOUR = 36e5, DAY = 24 * HOUR;
-// Jumlah baris maksimum per ukuran widget (S hanya menampilkan kelas berikutnya).
+// Max rows per widget size (S only shows the next class).
 const ROWS = { s: { today: 0, tasks: 0 }, m: { today: 4, tasks: 6 }, l: { today: 9, tasks: 14 } };
 let size = 'm';
 const LOCALE = 'en-GB';
@@ -28,7 +28,7 @@ const dayLabel = d => d.toLocaleDateString(LOCALE, { weekday: 'short', day: 'num
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const sameDay = (a, b) => a.toDateString() === b.toDateString();
 
-// Sisa waktu ringkas: "45m", "6h", "5d".
+// Compact time left: "45m", "6h", "5d".
 function left(ms) {
   if (ms < HOUR) return `${Math.max(1, Math.round(ms / 6e4))}m`;
   if (ms < DAY) return `${Math.floor(ms / HOUR)}h`;
@@ -52,13 +52,13 @@ function el(tag, cls, ...children) {
 
 let data = null;
 let canNotify = false;
-// Disimpan lokal di webview: ID tugas yang disembunyikan (klik kanan) dan notifikasi yang sudah terkirim.
+// Stored locally in the webview: IDs of hidden tasks (right-click) and notifications already sent.
 const loadSet = key => new Set(JSON.parse(localStorage.getItem(key) ?? '[]'));
 const saveSet = (key, set) => localStorage.setItem(key, JSON.stringify([...set]));
 const hidden = loadSet('hiddenTasks');
 const notified = loadSet('notified');
 
-// Notifikasi sekali saat sisa <= 24 jam dan sekali saat <= 3 jam (yang 3 jam juga menandai 24 jam).
+// Notify once at <= 24 h left and once at <= 3 h (the 3 h one also marks the 24 h one as sent).
 function notifyDeadlines(todo, now) {
   if (!canNotify) return;
   let changed = false;
@@ -76,7 +76,7 @@ function notifyDeadlines(todo, now) {
 
 function showMenu(x, y, id) {
   const m = $('ctx');
-  // Tetap di dalam kartu: di luar kartu klik diteruskan ke desktop, jadi menu di sana tak bisa diklik.
+  // Keep it inside the card: clicks outside the card fall through to the desktop, so a menu there couldn't be clicked.
   const r = card.getBoundingClientRect();
   m.style.left = `${Math.max(r.left, Math.min(x, r.right - 90))}px`;
   m.style.top = `${Math.min(y, r.bottom - 36)}px`;
@@ -107,7 +107,7 @@ function render() {
   const current = classes.find(c => !c.cancelled && c.s <= now && now < c.e);
   const next = current ?? classes.find(c => !c.cancelled && c.s > now);
 
-  // Kapsul Berikutnya / Sekarang
+  // Next / Now capsule
   $('next').classList.toggle('now', !!current);
   $('nextLabel').textContent = current ? 'Now' : 'Next';
   if (next) {
@@ -125,7 +125,7 @@ function render() {
     $('nextSub').textContent = '';
   }
 
-  // Hari ini
+  // Today
   $('todayList').replaceChildren(...(today.length
     ? today.slice(0, ROWS[size].today).map(c => {
         const past = c.e <= now;
@@ -135,7 +135,7 @@ function render() {
       })
     : [el('div', 'empty', 'No classes today')]));
 
-  // Tugas dan forum: yang belum lewat deadline; yang sudah dibalas di bawah dan dibuang dulu bila list penuh.
+  // Tasks & forums: only future deadlines; finished ones go last and drop off first when the list is full.
   const active = data.tasks.filter(t => Date.parse(t.dueUtc) > now && !hidden.has(t.id));
   const todo = active.filter(t => t.done !== true);
   const done = active.filter(t => t.done === true);
@@ -163,26 +163,26 @@ function render() {
   $('note').textContent = data.status === 'needsLogin' ? 'Open BINUSMaya to refresh'
     : age > 2 * HOUR ? `last update: ${fetched ? Math.floor(age / HOUR) + ' h ago' : 'unknown'}`
     : '';
-  // Di ukuran S catatan disembunyikan (tak muat); jam & ikon refresh jadi kuning + tooltip sebagai gantinya.
+  // On S the note doesn't fit, so it's hidden; the clock and refresh icon turn yellow and carry it as a tooltip.
   const meta = document.querySelector('.meta');
   meta.classList.toggle('warn', !!$('note').textContent);
   meta.title = $('note').textContent;
 }
 
-// Kaca buram: wallpaper desktop di-blur dan diposisikan seolah widget tembus pandang.
-// Blur dihitung SEKALI di canvas (per wallpaper/monitor), lalu dipakai sebagai gambar biasa. Dulu pakai CSS
-// filter: blur() pada elemen seukuran monitor → dihitung ulang tiap frame animasi ganti ukuran → stutter.
+// Frosted glass: the desktop wallpaper, blurred and positioned so the widget looks see-through.
+// The blur runs ONCE on a canvas (per wallpaper/monitor) and the result is used as a plain image. The old CSS
+// filter: blur() on a monitor-sized element recalculated every frame of the resize animation → stutter.
 let wallKey = null, wallImg = null, wallFit = 4, geo = null;
-let wallBuilt = null, wallBlobUrl = null, fitted = null; // fitted: wallpaper ukuran monitor ×K, belum di-blur
-const K = 0.25; // resolusi kerja canvas (gambar yang sudah buram tidak perlu resolusi penuh)
+let wallBuilt = null, wallBlobUrl = null, fitted = null; // fitted: wallpaper at monitor size ×K, not blurred yet
+const K = 0.25; // canvas working resolution (a blurred image doesn't need full resolution)
 
-// Wallpaper digambar ke canvas seukuran monitor ×K dengan mode tampil Windows
-// (0 center, 1 tile, 2 stretch, 3 fit, 4 fill, 5 span). shortcut: center/tile/span diperlakukan seperti fill.
+// Draw the wallpaper onto a monitor-sized ×K canvas using the Windows fit mode
+// (0 center, 1 tile, 2 stretch, 3 fit, 4 fill, 5 span). shortcut: center/tile/span are treated like fill.
 function drawFitted() {
   const W = Math.max(1, Math.round(geo.monW * K)), H = Math.max(1, Math.round(geo.monH * K));
   const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
   const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.fillStyle = '#000'; // mode "fit" menyisakan pinggiran → hitam, bukan tembus
+  ctx.fillStyle = '#000'; // "fit" mode leaves borders → black, not transparent
   ctx.fillRect(0, 0, W, H);
   const iw = wallImg.naturalWidth, ih = wallImg.naturalHeight;
   if (wallFit === 2) ctx.drawImage(wallImg, 0, 0, W, H);
@@ -193,8 +193,8 @@ function drawFitted() {
   return c;
 }
 
-// Blur + saturasi sekali jadi. Tepi dulu "dijulurkan" (edge clamp) supaya blur di tepi monitor tidak memudar gelap —
-// widget menempel di tepi kanan atas, jadi tepi itu kelihatan.
+// Blur + saturation in one pass. The edges get stretched out first (edge clamp) so the blur doesn't darken at the
+// monitor border; the widget sits against the top-right edge, where that would show.
 function buildWall() {
   if (!wallImg?.naturalWidth || !geo) return;
   const key = `${wallKey}|${geo.monW}x${geo.monH}`;
@@ -204,10 +204,10 @@ function buildWall() {
   const pad = Object.assign(document.createElement('canvas'), { width: W + 2 * m, height: H + 2 * m });
   const p = pad.getContext('2d');
   p.drawImage(fitted, m, m);
-  p.drawImage(fitted, 0, 0, W, 1, m, 0, W, m);              // atas
-  p.drawImage(fitted, 0, H - 1, W, 1, m, H + m, W, m);      // bawah
-  p.drawImage(pad, m, 0, 1, H + 2 * m, 0, 0, m, H + 2 * m); // kiri (termasuk sudut)
-  p.drawImage(pad, W + m - 1, 0, 1, H + 2 * m, W + m, 0, m, H + 2 * m); // kanan
+  p.drawImage(fitted, 0, 0, W, 1, m, 0, W, m);              // top
+  p.drawImage(fitted, 0, H - 1, W, 1, m, H + m, W, m);      // bottom
+  p.drawImage(pad, m, 0, 1, H + 2 * m, 0, 0, m, H + 2 * m); // left (corners included)
+  p.drawImage(pad, W + m - 1, 0, 1, H + 2 * m, W + m, 0, m, H + 2 * m); // right
   const out = Object.assign(document.createElement('canvas'), { width: W, height: H });
   const o = out.getContext('2d');
   o.filter = `blur(${blur}px) saturate(1.5) brightness(1.05)`;
@@ -222,21 +222,21 @@ function buildWall() {
   wallBuilt = key;
 }
 
-// Wallpaper terang → kaca digelapkan sedikit (--dim) supaya teks putih tetap terbaca.
-// Area wallpaper tepat di bawah widget diukur dari canvas yang sama.
+// Bright wallpaper → darken the glass a little (--dim) so white text stays readable.
+// The wallpaper area right under the widget is measured from the same canvas.
 function updateTone() {
   if (!fitted || !geo) return;
   const ctx = fitted.getContext('2d', { willReadFrequently: true });
-  // Hanya area kartu (jendela lebih besar dari kartu; kartu menempel di pojok kanan atasnya).
+  // Card area only (the window is bigger than the card, which sits in its top-right corner).
   const [cw, ch] = DIM[size];
   const px = ctx.getImageData(Math.round((geo.x + geo.w - cw) * K), Math.round(geo.y * K),
     Math.max(1, Math.round(cw * K)), Math.max(1, Math.round(ch * K))).data;
-  // Persentil 80, bukan rata-rata: sebagian kecil area terang saja sudah bikin teks di situ tak terbaca.
+  // 80th percentile, not the mean: even a small bright patch makes the text on it unreadable.
   const ls = [];
   for (let i = 0; i < px.length; i += 4) ls.push((0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255);
   ls.sort((a, b) => a - b);
   const lum = ls[Math.floor(ls.length * 0.8)];
-  // Gelap (<0.35) tidak diubah; makin terang makin gelap kacanya, maksimal 0.22 (sisanya dibantu bayangan teks).
+  // Dark (<0.35) stays as is; brighter means darker glass, capped at 0.22 (text shadows do the rest).
   const dim = Math.min(0.22, Math.max(0, (lum - 0.35) * 0.8));
   const g = document.querySelector('.g');
   g.style.setProperty('--dim', dim.toFixed(3));
@@ -252,7 +252,7 @@ async function loadWall() {
     const img = new Image();
     img.src = url;
     await img.decode();
-    URL.revokeObjectURL(url); // piksel sudah ada di img; yang ditampilkan nanti hasil canvas
+    URL.revokeObjectURL(url); // the pixels live in img now; what's shown is the canvas output
     wallKey = info.key;
     wallFit = info.fit;
     wallImg = img;
@@ -264,7 +264,7 @@ async function loadWall() {
   }
 }
 
-// Ukuran kartu per mode: [lebar, tinggi, radius sudut]. Lebar/tinggi HARUS sama dengan SIZES di lib.rs.
+// Card size per mode: [width, height, corner radius]. Width/height MUST match SIZES in lib.rs.
 const DIM = { s: [230, 230, 24], m: [460, 340, 28], l: [460, 580, 30] };
 const card = document.querySelector('.g'), content = document.querySelector('.content');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -280,17 +280,17 @@ function setContent(s) {
 
 async function placeWall() {
   geo = await invoke('geometry');
-  // Ditambat ke tepi KANAN jendela, yang tidak pernah bergeser saat ganti ukuran → kaca tetap selaras selama animasi.
+  // Anchored to the window's RIGHT edge, which never moves on resize → the glass stays aligned during animations.
   Object.assign($('wall').style, {
     left: 'auto', right: `${-(geo.monW - geo.x - geo.w)}px`, top: `${-geo.y}px`,
     width: `${geo.monW}px`, height: `${geo.monH}px`,
   });
-  buildWall(); // hanya bekerja bila wallpaper/ukuran monitor berubah
+  buildWall(); // only does work when the wallpaper or monitor size changed
   updateTone();
 }
 
 async function applyLayout() {
-  if (animating) return; // changeSize memanggil placeWall sendiri di akhir animasi
+  if (animating) return; // changeSize handles layout itself at the end of its animation
   size = await invoke('get_size');
   setCard(...DIM[size]);
   setContent(size);
@@ -299,10 +299,10 @@ async function applyLayout() {
   render();
 }
 
-// Area klik = kotak kartu (pojok kanan atas jendela). Di luarnya, Rust meneruskan klik ke desktop.
+// Click area = the card's box (top-right of the window). Outside it, Rust lets clicks through to the desktop.
 const setHit = (w, h) => invoke('set_hit_rect', { w, h }).catch(() => {});
 
-// Tunggu transisi tinggi kartu selesai (semua pasangan S/M/L beda tinggi), dengan batas waktu cadangan.
+// Wait for the card's height transition to end (every S/M/L pair differs in height), with a fallback timeout.
 const cardSettled = () => new Promise(resolve => {
   const done = () => { clearTimeout(t); card.removeEventListener('transitionend', onEnd); resolve(); };
   const onEnd = e => { if (e.target === card && e.propertyName === 'height') done(); };
@@ -310,15 +310,15 @@ const cardSettled = () => new Promise(resolve => {
   card.addEventListener('transitionend', onEnd);
 });
 
-// Ganti ukuran ala macOS. Jendela Windows TIDAK pernah diubah ukurannya (selalu WIN_W×WIN_H di lib.rs):
-// setiap resize jendela memunculkan 1 frame kosong/bergeser. Yang beranimasi hanya kartu kaca di dalamnya.
+// macOS-style resize. The native window NEVER changes size (always WIN_W×WIN_H in lib.rs), because every
+// window resize shows one blank/shifted frame. Only the glass card inside it animates.
 async function changeSize(to) {
-  if (animating || to === size || !DIM[to]) return; // klik saat animasi berjalan diabaikan
+  if (animating || to === size || !DIM[to]) return; // clicks during an animation are ignored
   animating = true;
   const [ow, oh, or] = DIM[size], [tw, th, tr] = DIM[to];
   try {
     await invoke('set_size', { size: to });
-    // Selama animasi area klik = gabungan ukuran lama & baru (+ ruang overshoot), dipersempit di akhir.
+    // While animating, the click area is the union of old and new sizes (+ overshoot room); it shrinks at the end.
     setHit(Math.max(ow, tw * 1.05), Math.max(oh, th * 1.05));
     if (reduceMotion.matches) {
       size = to;
@@ -327,21 +327,21 @@ async function changeSize(to) {
       render();
       return;
     }
-    // 1. Squish 2% ke pojok kanan atas (ukuran, bukan transform, supaya kaca tidak ikut bergeser) + isi lama memudar.
+    // 1. 2% squish toward the top-right (via size, not transform, so the glass doesn't shift) while old content fades.
     card.classList.add('press', 'fading');
     setCard(ow * 0.98, oh * 0.98, or);
     await sleep(150);
-    // 2. Isi baru disusun (masih tak terlihat), lalu kartu memegas ke ukuran tujuan.
+    // 2. Lay out the new content (still invisible), then spring the card to its target size.
     size = to;
     setContent(to);
     render();
     card.classList.remove('press');
-    // Paksa browser "mencatat" keadaan squish dulu (reflow) supaya transisi pegas mulai dari situ.
-    // Bukan requestAnimationFrame: itu berhenti saat widget disembunyikan (Show/Hide) → animasi macet.
+    // Force a reflow so the browser commits the squished state and the spring starts from there.
+    // Not requestAnimationFrame: it stops while the widget is hidden (Show/Hide) and the animation would hang.
     void card.offsetHeight;
     const settled = cardSettled();
     setCard(tw, th, tr);
-    // 3. Isi baru muncul (fade + scale 0.96→1) saat kartu hampir sampai.
+    // 3. New content appears (fade + scale 0.96→1) as the card nears its size.
     await sleep(180);
     card.classList.remove('fading');
     await settled;
@@ -366,12 +366,12 @@ $('refresh').onclick = load;
 listen('cache-updated', e => { data = e.payload; render(); });
 listen('reload-cache', () => { load(); wallKey = null; loadWall(); });
 listen('layout-changed', applyLayout);
-// Cek tiap menit apakah slideshow berganti gambar (murah: gambar hanya dimuat bila berubah).
+// Check every minute whether the slideshow changed (cheap: the image only reloads when it did).
 setInterval(loadWall, 60e3);
 listen('unhide-all', () => { hidden.clear(); saveSet('hiddenTasks', hidden); render(); });
 
-// "Clear data" (ukuran L): klik sekali → minta konfirmasi 3 detik; klik lagi → hapus cache jadwal/tugas,
-// daftar tugas tersembunyi & catatan notifikasi. Ukuran widget tetap. Data baru datang dari extension berikutnya.
+// "Clear data" (L size): first click asks for confirmation for 3 s; a second click deletes the schedule/task cache,
+// the hidden-task list and the notification log. The size setting stays. Fresh data comes from the extension next time.
 let clearTimer = null;
 $('clear').onclick = async () => {
   const b = $('clear');
