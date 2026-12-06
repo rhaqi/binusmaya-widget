@@ -118,13 +118,17 @@ fn get_cache(app: AppHandle) -> Option<Value> {
     read_cache(&app)
 }
 
+fn is_extension_origin(o: &str) -> bool {
+    o.starts_with("chrome-extension://") || o.starts_with("moz-extension://")
+}
+
 fn handle(app: &AppHandle, req: &mut tiny_http::Request) -> (u16, &'static str) {
     if *req.method() != tiny_http::Method::Post || req.url() != "/ingest" {
         return (404, "not found");
     }
-    // Accept only the extension (Origin chrome-extension://...) or requests without an Origin; reject web pages.
+    // Accept only browser extensions (chrome-extension:// or moz-extension://) or requests without an Origin; reject web pages.
     if let Some(o) = req.headers().iter().find(|h| h.field.equiv("Origin")) {
-        if !o.value.as_str().starts_with("chrome-extension://") {
+        if !is_extension_origin(o.value.as_str()) {
             return (403, "origin rejected");
         }
     }
@@ -167,8 +171,25 @@ fn serve(app: AppHandle) {
         }
     };
     for mut req in server.incoming_requests() {
-        let (code, msg) = handle(&app, &mut req);
-        let _ = req.respond(tiny_http::Response::from_string(msg).with_status_code(code));
+        let origin = req.headers().iter()
+            .find(|h| h.field.equiv("Origin"))
+            .map(|h| h.value.as_str().to_owned())
+            .filter(|o| is_extension_origin(o));
+        let mut res = if req.method().as_str() == "OPTIONS" && origin.is_some() {
+            tiny_http::Response::from_string("")
+                .with_status_code(204)
+                .with_header(tiny_http::Header::from_bytes("Access-Control-Allow-Methods", "POST, OPTIONS").unwrap())
+                .with_header(tiny_http::Header::from_bytes("Access-Control-Allow-Headers", "Content-Type").unwrap())
+        } else {
+            let (code, msg) = handle(&app, &mut req);
+            tiny_http::Response::from_string(msg).with_status_code(code)
+        };
+        if let Some(o) = origin {
+            if let Ok(h) = tiny_http::Header::from_bytes("Access-Control-Allow-Origin", o.as_bytes()) {
+                res.add_header(h);
+            }
+        }
+        let _ = req.respond(res);
     }
 }
 
