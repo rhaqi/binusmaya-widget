@@ -16,7 +16,8 @@ const APP_URL = 'http://127.0.0.1:47821/ingest';
 const MIN_GAP_MS = 5 * 60 * 1000;
 
 // Record only the page's own requests (not this extension's replays, not OPTIONS preflights).
-const fromPage = d => d.initiator === 'https://lms.binus.ac.id' && d.method === 'POST';
+// Chrome sets d.initiator (origin only); Firefox sets d.originUrl (full URL).
+const fromPage = d => (d.initiator === 'https://lms.binus.ac.id' || d.originUrl?.startsWith('https://lms.binus.ac.id/')) && d.method === 'POST';
 
 chrome.webRequest.onBeforeRequest.addListener(d => {
   if (!fromPage(d)) return;
@@ -24,7 +25,7 @@ chrome.webRequest.onBeforeRequest.addListener(d => {
   if (raw) chrome.storage.session.set({ body: new TextDecoder().decode(raw) });
 }, { urls: [SCHED + '*'] }, ['requestBody']);
 
-chrome.webRequest.onBeforeSendHeaders.addListener(d => {
+const onSendHeaders = d => {
   if (!fromPage(d)) return;
   const headers = {};
   for (const h of d.requestHeaders) if (KEEP.includes(h.name.toLowerCase())) headers[h.name] = h.value;
@@ -34,7 +35,13 @@ chrome.webRequest.onBeforeSendHeaders.addListener(d => {
     // New recording → refresh, unless one just succeeded (the page can fire several requests at once).
     if (Date.now() - lastOkAt > MIN_GAP_MS) setTimeout(refresh, 2000);
   });
-}, { urls: [SCHED + '*'] }, ['requestHeaders', 'extraHeaders']);
+};
+try {
+  chrome.webRequest.onBeforeSendHeaders.addListener(onSendHeaders, { urls: [SCHED + '*'] }, ['requestHeaders', 'extraHeaders']);
+} catch {
+  // Firefox throws on 'extraHeaders' in extraInfoSpec.
+  chrome.webRequest.onBeforeSendHeaders.addListener(onSendHeaders, { urls: [SCHED + '*'] }, ['requestHeaders']);
+}
 
 chrome.runtime.onInstalled.addListener(() => chrome.alarms.create('refresh', { periodInMinutes: 30 }));
 chrome.runtime.onStartup.addListener(() => chrome.alarms.create('refresh', { periodInMinutes: 30 }));
@@ -55,12 +62,12 @@ async function pushToApp() {
   try {
     const res = await fetch(APP_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      // Omit Content-Type: application/json so Firefox doesn't send a CORS OPTIONS preflight to tiny_http.
       body: JSON.stringify(payload ? { ...payload, status } : { status }),
     });
     await chrome.storage.local.set({ appSync: res.ok ? { okAt: Date.now() } : { error: `HTTP ${res.status}` } });
-  } catch {
-    await chrome.storage.local.set({ appSync: { error: 'widget app is not running' } });
+  } catch (e) {
+    await chrome.storage.local.set({ appSync: { error: e?.message ? `widget app unreachable: ${e.message}` : 'widget app is not running' } });
   }
 }
 

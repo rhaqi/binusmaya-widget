@@ -1,5 +1,5 @@
 <#
-  Release a new BINUSMaya Widget version: bump the version in 4 files, build the installer, zip the extension,
+  Release a new BINUSMaya Widget version: bump the version in 5 files, build the installer, zip the extensions,
   and collect everything in dist\<version>\ (ready to share).
 
   Usage (from the project folder):
@@ -16,7 +16,8 @@ $targets = @(
   @{ Path = 'app\src-tauri\tauri.conf.json'; Pattern = '("version"\s*:\s*")[^"]+(")' },
   @{ Path = 'app\package.json';              Pattern = '("version"\s*:\s*")[^"]+(")' },
   @{ Path = 'app\src-tauri\Cargo.toml';      Pattern = '(?m)(^version\s*=\s*")[^"]+(")' },
-  @{ Path = 'extension\manifest.json';       Pattern = '("version"\s*:\s*")[^"]+(")' }
+  @{ Path = 'extension\manifest.json';         Pattern = '("version"\s*:\s*")[^"]+(")' },
+  @{ Path = 'extension\manifest.firefox.json'; Pattern = '("version"\s*:\s*")[^"]+(")' }
 )
 
 function Get-Ver($t) {
@@ -37,7 +38,7 @@ if ($Version) {
   Write-Host "Version set to $Version"
 }
 
-# Make sure all four files agree on the version (prevents half-done releases).
+# Make sure all five files agree on the version (prevents half-done releases).
 $vers = $targets | ForEach-Object { Get-Ver $_ } | Select-Object -Unique
 if (@($vers).Count -ne 1) { throw "Versions differ between files: $($vers -join ', '). Run with -Version X.Y.Z" }
 $ver = @($vers)[0]
@@ -45,9 +46,16 @@ $ver = @($vers)[0]
 $dist = Join-Path $root "dist\$ver"
 New-Item -ItemType Directory -Force $dist | Out-Null
 # _metadata is Chrome's own cache from loading the unpacked folder; it doesn't belong in the zip.
-Compress-Archive -Path (Get-ChildItem (Join-Path $root 'extension') -Exclude '_metadata').FullName -DestinationPath (Join-Path $dist 'extension.zip') -Force
+$extDir = Join-Path $root 'extension'
+Compress-Archive -Path (Get-ChildItem $extDir -Exclude '_metadata', 'manifest.firefox.json').FullName -DestinationPath (Join-Path $dist 'extension.zip') -Force
+$ffDir = Join-Path $dist 'extension-firefox'
+if (Test-Path $ffDir) { Remove-Item $ffDir -Recurse -Force }
+New-Item -ItemType Directory -Force $ffDir | Out-Null
+Copy-Item (Get-ChildItem $extDir -Exclude '_metadata', 'manifest.json', 'manifest.firefox.json').FullName $ffDir -Recurse -Force
+Copy-Item (Join-Path $extDir 'manifest.firefox.json') (Join-Path $ffDir 'manifest.json') -Force
+Compress-Archive -Path (Get-ChildItem $ffDir).FullName -DestinationPath (Join-Path $dist 'extension-firefox.zip') -Force
 Copy-Item (Join-Path $root 'README.md') $dist -Force
-Write-Host "Extension zipped"
+Write-Host "Extensions zipped (Chrome + Firefox)"
 
 if (-not $SkipBuild) {
   if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { $env:Path += ";$env:USERPROFILE\.cargo\bin" }

@@ -4,15 +4,20 @@ A small desktop widget for Windows 11 that sits in the top-right corner of your 
 
 > **Unofficial.** BINUS doesn't make or endorse this project. It only reads your own account's data and never changes anything on BINUSMaya.
 
-It comes in two parts. A Chrome/Edge **extension** pulls your schedule from BINUSMaya using the session you're already logged into, and a Windows **app** draws it on the desktop.
+It comes in two parts. A Chrome/Edge/Firefox **extension** pulls your schedule from BINUSMaya using the session you're already logged into, and a Windows **app** draws it on the desktop.
 
 ## Install
 
 ### 1. Extension
 
+**Chrome / Edge**
 1. Unzip `extension.zip` into a folder you won't move or delete later (for example `Documents\binusmaya-extension`).
 2. Open `chrome://extensions` (on Edge: `edge://extensions`).
 3. Turn on **Developer mode**, click **Load unpacked** and pick that folder.
+
+**Firefox**
+1. Unzip `extension-firefox.zip` into a folder (or use `dist\<version>\extension-firefox` if building from source).
+2. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and pick `manifest.json` inside that folder (for permanent unsigned loading, use Firefox Developer Edition / Nightly with `xpinstall.signatures.required` set to `false` in `about:config`).
 
 ### 2. Widget app
 
